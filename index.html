@@ -633,7 +633,13 @@ html body main#focusMain{--ws-right:0px;grid-template-columns:var(--ws-left) 12p
 body.sb-open[data-sb-mode=focus] #sbRoot{top:58px!important}
 body.sb-open #sbRoot:fullscreen{inset:0!important}
 @media(max-width:900px){body.sb-open[data-sb-mode=split] #sbRoot{top:58px!important}}
-\n/* Search controls stay in view while the result list scrolls. */\n#focusCenter .workspace{overscroll-behavior:contain}\n#focusCenter .focus-search-head{position:sticky!important;top:0!important;z-index:40!important;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 14px #0003}\n@media(max-width:1099px){#focusCenter .focus-search-head{top:48px!important}}\n.sb-image-caption{display:block;flex:0 0 100%;font:10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:var(--muted);padding:2px 0}\n</style><!-- Rubik Mono One: original glyph outlines; license in rubik-mono-one-OFL.txt.
+
+/* Search controls stay in view while the result list scrolls. */
+#focusCenter .workspace{overscroll-behavior:contain}
+#focusCenter .focus-search-head{position:sticky!important;top:0!important;z-index:40!important;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 14px #0003}
+@media(max-width:1099px){#focusCenter .focus-search-head{top:48px!important}}
+.sb-image-caption{display:block;flex:0 0 100%;font:10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:var(--muted);padding:2px 0}
+</style><!-- Rubik Mono One: original glyph outlines; license in rubik-mono-one-OFL.txt.
 Copyright 2015 The Rubik Project Authors (mail@hubertfischer.com)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
