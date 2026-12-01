@@ -633,7 +633,7 @@ html body main#focusMain{--ws-right:0px;grid-template-columns:var(--ws-left) 12p
 body.sb-open[data-sb-mode=focus] #sbRoot{top:58px!important}
 body.sb-open #sbRoot:fullscreen{inset:0!important}
 @media(max-width:900px){body.sb-open[data-sb-mode=split] #sbRoot{top:58px!important}}
-</style><!-- Rubik Mono One: original glyph outlines; license in rubik-mono-one-OFL.txt.
+\n/* Search controls stay in view while the result list scrolls. */\n#focusCenter .workspace{overscroll-behavior:contain}\n#focusCenter .focus-search-head{position:sticky!important;top:0!important;z-index:40!important;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 14px #0003}\n@media(max-width:1099px){#focusCenter .focus-search-head{top:48px!important}}\n.sb-image-caption{display:block;flex:0 0 100%;font:10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:var(--muted);padding:2px 0}\n</style><!-- Rubik Mono One: original glyph outlines; license in rubik-mono-one-OFL.txt.
 Copyright 2015 The Rubik Project Authors (mail@hubertfischer.com)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -1125,7 +1125,8 @@ const ScriptboardCore=(()=>{
  function frameStamp(pts,tb){const frames=BigInt(pts)*BigInt(tb[0])*25n/BigInt(tb[1]);return [frames/90000n,frames/1500n%60n,frames/25n%60n,frames%25n].map(n=>String(n).padStart(2,'0')).join(':')}
  function blockText(b,s){
   const m=b.materialId&&s.materials[b.materialId];
-  if(b.type==='sync'&&m){const o=m.origin;return [o.sourceName.replace(/\.[^.]+$/,''),frameStamp(o.inPts,o.timeBase),b.text].join('\n')}
+  if((b.type==='sync'||b.type==='visual')&&m){const o=m.origin;return [o.sourceName.replace(/\.[^.]+$/,''),frameStamp(o.inPts,o.timeBase),b.text].join('\n')}
+  if(b.type==='visual')return 'КАДР\n'+b.text;
   const label={vo:'ДИКТОР',visual:'КАДР',pause:'ПАУЗА',graphics:'ГРАФИКА',comment:'КОММЕНТАРИЙ'}[b.type];
   const t=timing(b,s);return label+' · '+duration(t.seconds)+(t.estimated?' ≈':'')+'\n'+b.text;
  }
@@ -1265,7 +1266,7 @@ function sbInput(value,field,id,kind='block',type='text'){const e=sbEl('input');
 function sbLabel(text,input){const label=sbEl('label',text);label.append(input);return label}
 function sbActive(){return sbModel.state.view.active||sbModel.state.order[0]||null}
 function sbMatches(value,material,type){const s=sbModel.state,q=s.view.query.toLocaleLowerCase().trim();return (s.view.filter==='all'||s.view.filter===type)&&(!q||[value,material?.origin.sourceName||'',...(material?.tags||[])].join(' ').toLocaleLowerCase().includes(q))}
-function sbImageRow(hashes){const row=sbEl('div','','sb-images');for(const hash of hashes.slice(0,1)){if(!sbAssets.has(hash))continue;const img=sbEl('img');img.src='data:image/jpeg;base64,'+sbAssets.get(hash);img.alt='Сохранённый кадр';img.loading='lazy';img.decoding='async';row.append(img)}if(hashes.length>1)row.append(sbEl('small','+'+(hashes.length-1)+' вложений · все в проекте и экспорте'));return row}
+function sbImageRow(hashes){const row=sbEl('div','','sb-images');for(const hash of hashes.slice(0,1)){if(!sbAssets.has(hash))continue;row.append(sbEl('small','Вложенное изображение','sb-image-caption'));const img=sbEl('img');img.src='data:image/jpeg;base64,'+sbAssets.get(hash);img.alt='Вложенное изображение материала';img.loading='lazy';img.decoding='async';row.append(img)}if(hashes.length>1)row.append(sbEl('small','+'+(hashes.length-1)+' вложений · все в проекте и экспорте'));return row}
 function sbOriginText(m){const o=m.origin;return o.sourceName+' · '+SBC.frameStamp(o.inPts,o.timeBase)+' → '+SBC.frameStamp(o.outPts,o.timeBase)}
 function sbHeaderUpdate(){
  const s=sbModel.state;sb$('sbUndo').disabled=!sbModel.undoStack.length;sb$('sbRedo').disabled=!sbModel.redoStack.length;
@@ -2848,8 +2849,8 @@ function card(p,r,q,i){
  const source=p.ids.get(r.source_id),a=element('article');a.dataset.kind=r.kind;a.dataset.row=String(i);a.classList.toggle('active',inspector?.p===p&&inspector.r===r);
  if(layout==='grid'||r.preview){
   const tile=actionButton(r.preview?'':'Нет превью','Открыть фрагмент','preview','media-tile');
-  if(r.preview)tile.append(element('span',p.m.media[r.preview].mime.startsWith('video')?'▶':'▂▅▃▇▂'));else tile.disabled=true;
-  tile.append(element('small',r.kind==='visual'?'SHOT':r.kind==='speech'?'SPEECH':'SOUND'));a.append(tile)
+  if(r.preview){tile.append(element('span',p.m.media[r.preview].mime.startsWith('video')?'▶':'▂▅▃▇▂'));tile.title=r.kind==='visual'?'Предпросмотр кадра из исходного видео. Нажмите, чтобы открыть фрагмент.':'Предпросмотр аудиофрагмента. Нажмите, чтобы прослушать.'}else tile.disabled=true;
+  tile.append(element('small',r.kind==='visual'?'КАДР · ПРЕВЬЮ':r.kind==='speech'?'РЕЧЬ · ПРЕВЬЮ':'ЗВУК · ПРЕВЬЮ'));a.append(tile)
  }
  const d=element('div','','detail');d.append(element('div',qDisplayName(source.name),'meta'),element('div',frameStamp(r.in_pts,source.time_base),'timing'));
  const note=relevanceText(visibleResults[i]?.relevance);if(note)d.append(element('div',note,'match-note'));const txt=element('p','','record-text');highlight(txt,r.kind==='visual'?shortVisual(r.text):r.text,q);d.append(txt);if(r.kind==='visual'&&r.text.length>150){const more=element('details','','description-more'),summary=element('summary','Полное описание'),full=element('p');highlight(full,r.text,q);more.append(summary,full);d.append(more)}
