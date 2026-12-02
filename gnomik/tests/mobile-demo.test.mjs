@@ -10,10 +10,12 @@ test('mobile demo is self-contained for Android file handlers',()=>{
  assert.match(html,/row-in/);
  assert.match(html,/showCaption/);
  assert.match(html,/\.panel\{position:fixed/);
- assert.match(html,/\.player-shell[^}]*height:100%/);
- assert.match(html,/function positionPanel\(\)[\s\S]*h=b\.height[\s\S]*panel\.style\.height/);
+ assert.match(html,/\.player-shell\{position:fixed/);
+ assert.match(html,/player-drag/);
+ assert.match(html,/function positionWindows\(\)[\s\S]*videoShell\.style\.height=h[\s\S]*panel\.style\.height=h/);
  assert.match(html,/setPointerCapture/);
- assert.match(html,/function finishPanel\([\s\S]*maxLeft[\s\S]*maxTop/);
+ assert.match(html,/function endDrag\([\s\S]*d\.target\.style\.left=left[\s\S]*d\.target\.style\.top=top/);
+ assert.match(html,/for\(const \[el,handle\]of \[[\s\S]*videoShell,playerHandle/);
  assert.match(html,/#800000/);
  assert.match(html,/\.row \.utterance\{[^}]*font-weight:900/);
  assert.doesNotMatch(html,/<link[^>]+stylesheet|<script[^>]+src=/i);
