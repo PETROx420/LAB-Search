@@ -1,31 +1,27 @@
 # ABSEARCH Cloud Library — prototype
 
-Branch: `dev/cloud-library-001`. No deployment, account creation, B2 bucket, or real cartridge publication is included.
+Branch: `dev/w010-library-integration`. Local protected server integration; no production deployment or real cartridges published.
 
 ## What is here
 
 - `../index.html` adds the **Библиотека** tab. It hosts `cloud-library/index.html` in a same-origin iframe. A verified `File` is passed to the existing `load([file])` path, so the existing LABPACK parser/import and search index remain the implementation of record. Manual import is unchanged.
-- The UI supports name/ID search, film/series/program filters, series season and episode grouping, TEXT/AUDIO/FULL choices, one-use invitation exchange, a 30-day HttpOnly cookie, IndexedDB cache keyed by material ID/type/variant, concurrent downloads, cancellation, retry and SHA-256/size checks.
-- `server.mjs` is a protected API prototype. It serves a catalog and verifies object size and SHA-256 on every download. CORS is restricted to `ALLOWED_ORIGIN`; admin operations require a server-side `ADMIN_TOKEN`. This API prototype uses local disk storage only.
+- The mobile library (`?mode=text`) exposes only TEXT and imports it through the existing offline parser. The desktop library exposes all variants. The UI supports name/ID search, film/series/program filters, series season and episode grouping, TEXT/AUDIO/FULL choices, one-use invitation exchange, a 30-day HttpOnly cookie, IndexedDB cache keyed by material ID/type/variant, concurrent downloads, cancellation, retry and SHA-256/size checks.
+- `server.mjs` is a protected API prototype. It serves a catalog and verifies object size and SHA-256 on every download. CORS is restricted to `ALLOWED_ORIGIN`; admin operations require a server-side `ADMIN_TOKEN`. The protected server uses a separate local data root, a durable SQLite auth database and bounded streaming downloads. It serves only the two named frontend HTML files, not the storage directory.
 - `publish.mjs` validates LABPACK ZIP32 structure, allowed paths, CRCs, manifest schema, media SHA-256, metadata and duplicates before writing to a local staging library. LABPACK 0.1.0 does not contain a catalogue material ID; the association must come from a trusted local production receipt/metadata input. Do not infer identity from a filename.
 - `make-demo.mjs` creates synthetic LABPACK fixtures and a sample catalog in `demo-data/`.
 
-## Local demo
+## Local protected smoke test (Node 22.13+)
 
-Run from this directory:
-
-```sh
-node make-demo.mjs ./demo-data
-SESSION_SECRET='at-least-32-random-characters' ADMIN_TOKEN='local-only-secret' COOKIE_SECURE=0 ALLOWED_ORIGIN='http://localhost:5173' LIBRARY_DATA="$PWD/demo-data" node server.mjs
-```
-
-Serve the repository root over HTTP on `http://localhost:5173` using a local static server, then open `/`. The prototype UI calls `/api`, so configure a local reverse proxy to forward `/api/*` to `127.0.0.1:8787`. Set `COOKIE_SECURE=0` only for local HTTP; production must use HTTPS and the default Secure cookie. Generate an invite with:
+The application is served on the same origin as the API. No additional static server is needed. The protected data directory must be outside the web source tree. It contains `catalog.json`, `objects/`, and `auth.sqlite` (plus its SQLite sidecars); back up this data separately from the code. Never publish it in Git or serve it as static files.
 
 ```sh
-curl -X POST -H 'Authorization: Bearer local-only-secret' http://127.0.0.1:8787/api/admin/invites
+node make-demo.mjs /tmp/absearch-synthetic
+SESSION_SECRET='<distinct-random-secret-at-least-32-chars>' ADMIN_TOKEN='<another-random-secret-at-least-32-chars>' COOKIE_SECURE=0 ALLOWED_ORIGIN='http://localhost:8787' LIBRARY_DATA=/tmp/absearch-synthetic node server.mjs
 ```
 
-Invites are single-use and expire after 7 days. Store returned values out of shell history in a real operator workflow. `DEMO_MODE=1` disables auth and is only for isolated local fixtures; never expose it to a network.
+Open `http://localhost:8787/`. In production, keep Node bound to loopback and use the approved HTTPS endpoint on the same origin, with `ALLOWED_ORIGIN` set exactly to that HTTPS origin. Do not expose port 8787 or use DEMO_MODE for real data. Generate secrets locally and store them outside the repository. Create a separate one-use invitation for each approved device, using the existing admin API from an authorized operator context. Invites expire in 7 days; sessions in 30 days. Both survive restart. The server requires the matching Origin header on browser session mutations.
+
+Proposed HOME-PC storage: `D:\LAB\ABSEARCH-Library`. This is a proposed configuration, not evidence that the directory or service exists. The server must read it through LIBRARY_DATA; when moving to an independent host, migrate the catalog, immutable objects, and a consistent SQLite backup plus securely managed secrets. A HOME-PC server is unavailable when HOME-PC is off.
 
 ## Publisher
 
@@ -45,11 +41,11 @@ Tests cover valid and damaged synthetic ZIPs, CRC rejection, staging integrity, 
 
 ## Security and gaps before GO
 
-- Sessions and invitations are held in process memory; server restart invalidates sessions and outstanding invites. Use a durable transactional store with hashed invite/session tokens, expiry, rotation, audit and rate limits before beta use.
+- Invitations and sessions now use SQLite transactions and HMAC-SHA256 token digests; restart persistence, expiry, one-use redemption and revocation were tested locally. A simple server-wide exchange rate limit is included; independent security review, audit logging, operator identity and production rate limiting remain pending.
 - Admin bearer token needs an operator-only control plane and rotation. No admin UI or real identity binding is included; revocation currently uses the `session_id` returned at exchange.
 - Local storage is an adapter seam, not Backblaze B2. Before production, add a private B2 bucket, server-side credentials, least-privilege app key, short-lived signed downloads (or authenticated proxy), object lifecycle and recovery. No B2 key or signed URL is put in client code by this prototype.
 - There is no real HOME-PC transport job yet. Integrate with LAB-Bridge only after a bounded publishing operation and receipt schema are agreed; do not send media through GitHub.
-- Add rate limits, CSRF/origin policy review, durable invite/revocation state, user identity, operational logging without secrets, API deployment and independent browser acceptance before beta access. Current local Node API uses a same-origin reverse-proxy model.
+- Before beta: confirm production HTTPS routing and trusted host, independent browser acceptance, user identity, operational audit logging, secret rotation, SQLite backups/recovery and bounded concurrent downloads under load. This branch is not deployed.
 - No real cartridges were published. The test data is synthetic.
 
 ## Cost estimate (US list prices, USD)
