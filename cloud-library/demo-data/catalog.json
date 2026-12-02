@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "DEMO-FILM-001",
+      "title": "Тестовый фильм: Лесной сигнал",
+      "type": "film",
+      "variants": {
+        "TEXT": {
+          "object": "objects/DEMO-FILM-001/TEXT.labpack",
+          "size": 535,
+          "sha256": "bee6b02774b9bab8a40c3e012918d762aec2243c516355ddb9bee1dfd25f327b",
+          "version": "demo-1"
+        },
+        "AUDIO": {
+          "object": "objects/DEMO-FILM-001/AUDIO.labpack",
+          "size": 535,
+          "sha256": "bee6b02774b9bab8a40c3e012918d762aec2243c516355ddb9bee1dfd25f327b",
+          "version": "demo-1"
+        }
+      }
+    },
+    {
+      "id": "DEMO-SER-001-S01E01",
+      "title": "Соседи по орбите · серия 1",
+      "type": "series",
+      "series_id": "DEMO-SER-001",
+      "series_title": "Соседи по орбите",
+      "season": 1,
+      "episode": 1,
+      "variants": {
+        "TEXT": {
+          "object": "objects/DEMO-SER-001-S01E01/TEXT.labpack",
+          "size": 527,
+          "sha256": "254b61a5740d8d4fcd595a9ca2fd4d89d6f7601a07a94c942d6e29e03bf66e76",
+          "version": "demo-1"
+        },
+        "FULL": {
+          "object": "objects/DEMO-SER-001-S01E01/FULL.labpack",
+          "size": 527,
+          "sha256": "254b61a5740d8d4fcd595a9ca2fd4d89d6f7601a07a94c942d6e29e03bf66e76",
+          "version": "demo-1"
+        }
+      }
+    },
+    {
+      "id": "DEMO-SER-001-S01E02",
+      "title": "Соседи по орбите · серия 2",
+      "type": "series",
+      "series_id": "DEMO-SER-001",
+      "series_title": "Соседи по орбите",
+      "season": 1,
+      "episode": 2,
+      "variants": {
+        "TEXT": {
+          "object": "objects/DEMO-SER-001-S01E02/TEXT.labpack",
+          "size": 527,
+          "sha256": "3ef0a4d90c3d3f0200f0c14840c1e92311897b19b1c9fbd94c7053dd87f937ea",
+          "version": "demo-1"
+        }
+      }
+    },
+    {
+      "id": "DEMO-SER-001-S02E01",
+      "title": "Соседи по орбите · серия 1",
+      "type": "series",
+      "series_id": "DEMO-SER-001",
+      "series_title": "Соседи по орбите",
+      "season": 2,
+      "episode": 1,
+      "variants": {
+        "TEXT": {
+          "object": "objects/DEMO-SER-001-S02E01/TEXT.labpack",
+          "size": 527,
+          "sha256": "254b61a5740d8d4fcd595a9ca2fd4d89d6f7601a07a94c942d6e29e03bf66e76",
+          "version": "demo-1"
+        },
+        "AUDIO": {
+          "object": "objects/DEMO-SER-001-S02E01/AUDIO.labpack",
+          "size": 527,
+          "sha256": "254b61a5740d8d4fcd595a9ca2fd4d89d6f7601a07a94c942d6e29e03bf66e76",
+          "version": "demo-1"
+        }
+      }
+    },
+    {
+      "id": "DEMO-PROG-001",
+      "title": "Минуты до эфира",
+      "type": "program",
+      "variants": {
+        "TEXT": {
+          "object": "objects/DEMO-PROG-001/TEXT.labpack",
+          "size": 509,
+          "sha256": "6ec0e05db13050cabb024f527530a898fb58bee1cf32776a18c636a8686a64a6",
+          "version": "demo-1"
+        },
+        "AUDIO": {
+          "object": "objects/DEMO-PROG-001/AUDIO.labpack",
+          "size": 509,
+          "sha256": "6ec0e05db13050cabb024f527530a898fb58bee1cf32776a18c636a8686a64a6",
+          "version": "demo-1"
+        },
+        "FULL": {
+          "object": "objects/DEMO-PROG-001/FULL.labpack",
+          "size": 509,
+          "sha256": "6ec0e05db13050cabb024f527530a898fb58bee1cf32776a18c636a8686a64a6",
+          "version": "demo-1"
+        }
+      }
+    }
+  ]
+}
