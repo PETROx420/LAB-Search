@@ -1,7 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+const demoJs=await readFile(new URL('../demo.js',import.meta.url),'utf8');
+const contentJs=await readFile(new URL('../content.js',import.meta.url),'utf8');
 const html=await readFile(new URL('../gnomik-mobile-demo.html',import.meta.url),'utf8');
+test('ABSEARCH timecode uses HH:MM:SS.mmm',()=>{
+ const definition=demoJs.match(/function stamp\(seconds\)\{[^\n]*\}/)?.[0];
+ assert.ok(definition);
+ const stamp=new Function(definition+';return stamp')();
+ assert.equal(stamp(10),'00:00:10.000');
+ assert.equal(stamp(13.6),'00:00:13.600');
+ assert.equal(stamp(90000),'25:00:00.000');
+});
+test('extension keeps captions clear of controls and supports dragging',()=>{
+ assert.match(contentJs,/function positionCaption\(\)[\s\S]*safe/);
+ assert.match(contentJs,/function beginPanel[\s\S]*setPointerCapture/);
+ assert.match(contentJs,/function movePanel[\s\S]*snapPoint/);
+ assert.match(contentJs,/function beginCaption[\s\S]*captionManual=true/);
+ assert.match(contentJs,/caption.addEventListener\('pointerdown',beginCaption\)/);
+ assert.doesNotMatch(contentJs,/addEventListener\('dblclick'/);
+});
 test('mobile demo is self-contained for Android file handlers',()=>{
  assert.match(html,/<meta name="viewport"/);
  assert.match(html,/<style>[\s\S]*@media\(max-width:600px\)/);
@@ -13,8 +31,15 @@ test('mobile demo is self-contained for Android file handlers',()=>{
  assert.match(html,/\.player-shell\{position:relative[^}]*aspect-ratio:16\/9/);
  assert.doesNotMatch(html,/player-drag|userMovedPlayer/);
  assert.match(html,/function extractMaterialId/);
+ assert.match(html,/function stamp\(seconds\)/);
+ assert.match(html,/stamp\(r\.in\).*stamp\(r\.out\)/);
  assert.match(html,/value="3262303_Раневская\. 3 серия"/);
  assert.match(html,/function magnet[\s\S]*candidates/);
+ assert.match(html,/bottom:clamp\(64px,12%,96px\)/);
+ assert.match(html,/function beginCaptionDrag/);
+ assert.match(html,/function beginCaptionDrag[\s\S]*sub\.setPointerCapture/);
+ assert.match(html,/function moveCaption[\s\S]*captionTargets/);
+ assert.match(html,/sub\.addEventListener\('pointerdown',beginCaptionDrag\)/);
  assert.match(html,/function beginDrag[\s\S]*panelHandle\.setPointerCapture/);
  assert.match(html,/id="palette"[\s\S]*value="forest"[\s\S]*value="graphite"/);
  assert.match(html,/\.row \.utterance\{[^}]*font-size:17px/);
