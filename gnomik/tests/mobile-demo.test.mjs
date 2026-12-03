@@ -14,6 +14,8 @@ test('ABSEARCH timecode uses HH:MM:SS.mmm',()=>{
 });
 test('extension keeps captions clear of controls and supports dragging',()=>{
  assert.match(contentJs,/function positionCaption\(\)[\s\S]*safe/);
+ assert.match(contentJs,/data-theme=light/);
+ assert.match(contentJs,/option value=\"paper\"/);
  assert.match(contentJs,/function beginPanel[\s\S]*setPointerCapture/);
  assert.match(contentJs,/function movePanel[\s\S]*snapPoint/);
  assert.match(contentJs,/function beginCaption[\s\S]*captionManual=true/);
@@ -41,7 +43,8 @@ test('mobile demo is self-contained for Android file handlers',()=>{
  assert.match(html,/function moveCaption[\s\S]*captionTargets/);
  assert.match(html,/sub\.addEventListener\('pointerdown',beginCaptionDrag\)/);
  assert.match(html,/function beginDrag[\s\S]*panelHandle\.setPointerCapture/);
- assert.match(html,/id="palette"[\s\S]*value="forest"[\s\S]*value="graphite"/);
+ assert.match(html,/id="palette"[\s\S]*value="forest"[\s\S]*value="graphite"[\s\S]*value="light"[\s\S]*value="paper"/);
+ assert.match(html,/document\.documentElement\.dataset\.palette=palette\.value/);
  assert.match(html,/\.row \.utterance\{[^}]*font-size:17px/);
  assert.doesNotMatch(html,/#800000|#a11c1c|font-size:clamp\(20px,5vw,24px/);
  assert.doesNotMatch(html,/<link[^>]+stylesheet|<script[^>]+src=/i);
