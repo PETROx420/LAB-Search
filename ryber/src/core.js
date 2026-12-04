@@ -20,7 +20,7 @@ export function estimateVoiceFrames(text, fps = DEFAULT_FPS, wordsPerMinute = DE
   return Math.ceil((words / wordsPerMinute * 60 + paddingSeconds) * fps);
 }
 function parseDuration(text) {
-  const m = String(text).match(/(?:длит(?:ельность)?\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(сек|с|sec|seconds?)\b/i);
+  const m = String(text).match(/(?:длит(?:ельность)?\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(сек|с|sec|seconds?)(?=$|[^\p{L}\p{N}_])/iu);
   return m ? Number(m[1].replace(',', '.')) : null;
 }
 function parseRange(text) {
@@ -35,6 +35,7 @@ function parseAbsearchRow(line, sourceLine) {
   const quote=text.replace(/^\s*[^:]{1,48}:\s*/,'').trim();
   return {type:'sync',id:id.trim(),sourceLabel:sourceLabel.trim(),text:quote,sourceTimecode:tc,sourceLine};
 }
+function startsScriptBlock(line){return /^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)(?=\s|[:—-]|\(|$)/i.test(String(line??'').trim());}
 export function parseScript(script) {
   const lines = String(script ?? '').split(/\r?\n/); const blocks = [];
   for (let i = 0; i < lines.length; i++) {
@@ -44,7 +45,7 @@ export function parseScript(script) {
     if(absearch){
       while(i+1<lines.length){
         const continuation=lines[i+1].trim();
-        if(!continuation||parseAbsearchRow(continuation,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)\b/i.test(continuation))break;
+        if(!continuation||parseAbsearchRow(continuation,i+2)||startsScriptBlock(continuation))break;
         absearch.text+=(absearch.text?' ':'')+continuation;i++;
       }
       blocks.push(absearch);continue;
@@ -72,7 +73,7 @@ export function parseScript(script) {
     let copy=line;
     while(i+1<lines.length){
       const next=lines[i+1].trim();
-      if(!next||parseAbsearchRow(next,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)\b/i.test(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next))break;
+      if(!next||parseAbsearchRow(next,i+2)||startsScriptBlock(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next))break;
       copy+=' '+next;i++;
     }
     blocks.push({type:'voice',text:copy,durationSeconds:parseDuration(copy),sourceLine:i+1});
@@ -123,11 +124,14 @@ export function compileTimeline(blocks, mediaRows, options={}) {
       const m={...source,fps:sourceFps,startTc};
       const missing=[]; if(!m.name)missing.push('имя файла');if(!m.path)missing.push('полный путь');
       if(missing.length)issues.push({index,severity:'error',message:`${m.id}: заполнить ${missing.join(', ')}`});
-      // XMEML clipitem in/out are offsets from the first frame in the media.
-      // startTc is the media's displayed timecode origin, not a frame offset;
-      // embedding it into in/out pushes valid cuts past the end of the source.
-      const inFrame=b.sourceTimecode?parseClock(b.sourceTimecode,sourceFps):b.range?parseClock(b.range.inTc,sourceFps):0;
-      let durationFrames=b.range?Math.round((parseClock(b.range.outTc,sourceFps)-inFrame)*fps/sourceFps):0;
+      // Script TCs are source timecodes; clipitem IN/OUT are offsets from
+      // the media's first frame, so subtract the source's TC origin.
+      const sourceOriginFrame=parseClock(startTc,sourceFps);
+      const requestedInTc=b.sourceTimecode||b.range?.inTc;
+      const requestedInFrame=requestedInTc?parseClock(requestedInTc,sourceFps):sourceOriginFrame;
+      const inFrame=requestedInFrame-sourceOriginFrame;
+      if(inFrame<0){issues.push({index,severity:'error',message:`${m.id}: таймкод фрагмента раньше стартового таймкода исходника`});}
+      let durationFrames=b.range?Math.round((parseClock(b.range.outTc,sourceFps)-parseClock(b.range.inTc,sourceFps))*fps/sourceFps):0;
       if(durationFrames<=0&&b.sourceTimecode)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
       if(durationFrames<=0&&b.durationSeconds)durationFrames=Math.round(b.durationSeconds*fps);
       if(durationFrames<=0)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
@@ -156,23 +160,29 @@ function pathToUrl(path){const raw=String(path);if(/^\\\\/.test(raw)){const part
 function tcString(frame,fps){const sec=Math.floor(frame/fps),f=frame%fps;return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':')+':'+String(f).padStart(2,'0');}
 export function buildXmeml(compiled,title='РЫБЕР — рыба') {
   if(compiled.issues.some(i=>i.severity==='error'))throw new Error('Нельзя собрать XML: исправьте ошибки в справочнике.');
-  const fps=compiled.fps; let nextFile=1, nextClip=1; const files=new Map();
-  const fileFor=(m)=>{const key=m.path+'\n'+m.name;if(files.has(key))return {id:files.get(key),first:false};const id='file-'+nextFile++;files.set(key,id);return {id,first:true};};
+  const fps=compiled.fps, rate=rateXml(fps), files=new Map();
+  let nextFile=1, videoIndex=0, audioIndex=0, record=0, video='', audio='';
   const sourceEnds=new Map();
   for(const item of compiled.items){if(item.type!=='sync')continue;const key=item.media.path+'\n'+item.media.name;const end=item.sourceInFrame+Math.round(item.durationFrames*item.media.fps/fps);sourceEnds.set(key,Math.max(sourceEnds.get(key)||0,end));}
-  const fullFile=(id,m,key)=>{const rate=rateXml(m.fps),startTc=m.startTc||'00:00:00:00';return `<file id="${id}"><name>${esc(m.name)}</name><pathurl>${esc(pathToUrl(m.path))}</pathurl>${rate}<duration>${sourceEnds.get(key)||1}</duration><timecode>${rate}<string>${esc(startTc)}</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><track><samplecharacteristics>${rate}<width>1920</width><height>1080</height></samplecharacteristics></track></video><audio><track><samplecharacteristics><depth>16</depth><samplerate>48000</samplerate></samplecharacteristics></track></audio></media></file>`;};
-  let video='',audio=''; let record=0;
-  for(const item of compiled.items){if(item.type==='note')continue;const start=record, end=start+item.durationFrames; let v,a='';
+  const fileFor=m=>{const key=m.path+'\n'+m.name;if(files.has(key))return{id:files.get(key),first:false,key};const id='file-'+nextFile++;files.set(key,id);return{id,first:true,key};};
+  const fullFile=(id,m,key)=>{const r=rateXml(m.fps),duration=Math.max(1,sourceEnds.get(key)||1),startTc=m.startTc||'00:00:00:00';return `<file id="${id}"><name>${esc(m.name)}</name><pathurl>${esc(pathToUrl(m.path))}</pathurl>${r}<duration>${duration}</duration><timecode>${r}<string>${esc(startTc)}</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><samplecharacteristics>${r}<width>1920</width><height>1080</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></video><audio><samplecharacteristics><depth>24</depth><samplerate>48000</samplerate></samplecharacteristics><channelcount>2</channelcount></audio></media></file>`;};
+  const link=(ref,type,track,clip,group='')=>`<link><linkclipref>${ref}</linkclipref><mediatype>${type}</mediatype><trackindex>${track}</trackindex><clipindex>${clip}</clipindex>${group?`<groupindex>${group}</groupindex>`:''}</link>`;
+  const matte=(name,red,green,blue)=>`<effect><name>Color</name><effectid>Color</effectid><effectcategory>Matte</effectcategory><effecttype>generator</effecttype><mediatype>video</mediatype><parameter authoringApp="PremierePro"><parameterid>fillcolor</parameterid><name>Color</name><value><alpha>255</alpha><red>${red}</red><green>${green}</green><blue>${blue}</blue></value></parameter></effect>`;
+  for(const item of compiled.items){if(item.type==='note')continue;const start=record,end=start+item.durationFrames;videoIndex++;
     if(item.type==='sync'){
-      const file=fileFor(item.media),f=file.id,clip=nextClip++,audioClip=nextClip++,srcIn=item.sourceInFrame,srcDuration=Math.round(item.durationFrames*item.media.fps/fps),srcOut=srcIn+srcDuration,key=item.media.path+'\n'+item.media.name;
-      const fileRef=file.first?fullFile(f,item.media,key):`<file id="${f}"/>`;
-      v=`<clipitem id="clipitem-${clip}"><name>${esc(item.media.name)}</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out>${fileRef}<sourcetrack><mediatype>video</mediatype><trackindex>1</trackindex></sourcetrack><logginginfo><description>${esc(item.text)}</description></logginginfo></clipitem>`;
-      a=`<clipitem id="clipitem-${audioClip}"><name>${esc(item.media.name)} — звук</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out><file id="${f}"/><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>`;
-    } else if(item.type==='voice') {v=`<generatoritem id="generator-${nextClip++}"><name>ДИКТОР</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<in>0</in><out>${item.durationFrames}</out><start>${start}</start><end>${end}</end><enabled>TRUE</enabled><sourcetrack><mediatype>video</mediatype></sourcetrack></generatoritem>`;}
-    else {v=`<generatoritem id="generator-${nextClip++}"><name>ГРАФИКА</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<in>0</in><out>${item.durationFrames}</out><start>${start}</start><end>${end}</end><enabled>TRUE</enabled><sourcetrack><mediatype>video</mediatype></sourcetrack></generatoritem>`;}
-    video+=v;audio+=a;record=end;
+      audioIndex++;const f=fileFor(item.media),srcIn=item.sourceInFrame,srcOut=srcIn+Math.round(item.durationFrames*item.media.fps/fps),vId=`v-${videoIndex}`,aId=`a-${audioIndex}`,dur=Math.max(1,sourceEnds.get(f.key)||1);
+      const fileRef=f.first?fullFile(f.id,item.media,f.key):`<file id="${f.id}"/>`;
+      video+=`<clipitem id="${vId}"><name>${esc(item.media.name)}</name><enabled>TRUE</enabled><duration>${dur}</duration>${rateXml(item.media.fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out>${fileRef}<sourcetrack><mediatype>video</mediatype><trackindex>1</trackindex></sourcetrack>${link(vId,'video',1,videoIndex)}${link(aId,'audio',1,audioIndex,1)}<logginginfo><description>${esc(item.text)}</description></logginginfo></clipitem>`;
+      audio+=`<clipitem id="${aId}"><name>${esc(item.media.name)}</name><enabled>TRUE</enabled><duration>${dur}</duration>${rateXml(item.media.fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out><file id="${f.id}"/><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>${link(vId,'video',1,videoIndex)}${link(aId,'audio',1,audioIndex,1)}</clipitem>`;
+    }else{
+      const id=`g-${videoIndex}`,name=item.type==='voice'?'ДИКТОР':'ГРАФИКА',color=item.type==='voice'?[36,50,42]:[73,54,34];
+      video+=`<generatoritem id="${id}"><name>${name}</name><duration>${item.durationFrames}</duration>${rate}<enabled>TRUE</enabled><in>0</in><out>${item.durationFrames}</out><start>${start}</start><end>${end}</end>${matte(name,...color)}</generatoritem>`;
+    }
+    record=end;
   }
-  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="sequence-1"><name>${esc(title)}</name><duration>${compiled.totalFrames}</duration>${rateXml(fps)}<timecode>${rateXml(fps)}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><track>${video}</track></video><audio><track>${audio}</track></audio></media></sequence></xmeml>`;
+  const videoFormat=`<format><samplecharacteristics>${rate}<width>1920</width><height>1080</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format>`;
+  const audioFormat='<numOutputChannels>2</numOutputChannels><format><samplecharacteristics><depth>24</depth><samplerate>48000</samplerate></samplecharacteristics></format><outputs><group><index>1</index><numchannels>2</numchannels><downmix>0</downmix><channel><index>1</index></channel><channel><index>2</index></channel></group></outputs>';
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="5"><sequence id="sequence-1"><name>${esc(title)}</name><duration>${compiled.totalFrames}</duration>${rate}<timecode>${rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video>${videoFormat}<track>${video}</track></video><audio>${audioFormat}<track currentExplodedTrackIndex="0" totalExplodedTrackCount="1" premiereTrackType="Stereo">${audio}</track></audio></media></sequence></xmeml>`;
   return xml;
 }
 export function parseCsv(text){const rows=[];let row=[],cell='',quoted=false;const s=String(text).replace(/^\uFEFF/,'');for(let i=0;i<s.length;i++){const c=s[i];if(quoted){if(c==='"'&&s[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===','){row.push(cell);cell='';}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}else if(c!=='\r')cell+=c;}row.push(cell);if(row.some(v=>v!==''))rows.push(row);if(!rows.length)return[];const headers=rows.shift().map(v=>v.trim().toLowerCase());return rows.filter(r=>r.some(v=>v!=='')).map(r=>Object.fromEntries(headers.map((h,i)=>{const key=({starttc:'startTc',start_tc:'startTc',таймкод:'startTc',имя:'name',файл:'name',путь:'path',fps:'fps',id:'id'}[h]??h);return [key,key==='fps'?(Number(r[i])||''):r[i]??''];})));}
