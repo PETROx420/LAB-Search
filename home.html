@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>HOME — рабочие инструменты</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="home.css?v=20261204-ryber2">
+  <link rel="stylesheet" href="home.css?v=20261204-carousel1">
 </head>
 <body>
   <a class="skip" href="#apps">К приложениям</a>
@@ -18,19 +18,31 @@
     <div class="top-meta"><span>МОСКВА · РЕДАКТОРСКИЙ НАБОР</span><a href="index.html">ОТКРЫТЬ ABSEARCH ↗</a></div>
   </header>
   <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <img class="hero-art" src="ryber-poster.webp" alt="Винтажная афиша: рыбак вытягивает из штормовой воды киноплёнку вместо рыбы">
+        <section class="hero hero-carousel theme-ryber" id="product-carousel" aria-roledescription="карусель" aria-label="Продукты LAB">
+      <img class="hero-art" src="ryber-poster-alpha.webp" alt="Рыбак вытягивает из штормовой воды киноплёнку; оранжевый рекламный постер">
       <div class="hero-shade"></div>
       <div class="poster-code"><span>FIELD NOTES</span><b>№ 001</b></div>
-      <div class="hero-copy">
-        <p class="kicker"><span class="live-dot"></span> НОВЫЙ ИНСТРУМЕНТ · АЛЬФА</p>
+      <div class="hero-copy" aria-live="off">
+        <p class="kicker"><span class="live-dot"></span><span class="hero-kicker">НОВЫЙ ИНСТРУМЕНТ · АЛЬФА</span></p>
         <p class="hero-brand">РЫБЕР</p>
-        <h1 id="hero-title">Лови рыбу.<br>Дави лыбу.</h1>
+        <h1 class="hero-title" id="hero-title">Лови рыбу.<br>Дави лыбу.</h1>
         <p class="hero-lead">Сценарий на крючок — монтажная последовательность в Premiere.</p>
         <a class="hero-cta" href="ryber/index.html"><span>ЗАПУСТИТЬ РЫБЕР</span><b>↗</b></a>
       </div>
-      <div class="poster-caption"><span>РИСУНОК № 1</span><span>ПЛЁНКА КЛЮЁТ</span></div>
+      <div class="poster-caption"><span class="poster-left">РИСУНОК № 1</span><span class="poster-right">ПЛЁНКА КЛЮЁТ</span></div>
       <span class="edge-label">СОБИРАЙ · ПРОВЕРЯЙ · МОНТИРУЙ</span>
+      <div class="carousel-controls">
+        <button class="carousel-arrow carousel-prev" type="button" aria-label="Предыдущий продукт">←</button>
+        <div class="carousel-dots" role="group" aria-label="Выбрать продукт">
+          <button type="button" aria-label="Рыбер" aria-current="true"></button>
+          <button type="button" aria-label="ABSEARCH" aria-current="false"></button>
+          <button type="button" aria-label="Гномик" aria-current="false"></button>
+          <button type="button" aria-label="АКА" aria-current="false"></button>
+        </div>
+        <button class="carousel-arrow carousel-next" type="button" aria-label="Следующий продукт">→</button>
+        <button class="carousel-pause" type="button" aria-label="Приостановить автолистание" aria-pressed="false">Ⅱ</button>
+        <span class="carousel-index">01 / 04</span>
+      </div>
     </section>
 
     <section class="catalog" id="apps" aria-labelledby="catalog-title">
@@ -56,5 +68,6 @@
     </section>
     <footer><span>LAB / HOME · РЕДАКТОРСКИЕ ИНСТРУМЕНТЫ</span><span>ВЕРСИЯ КАТАЛОГА 01</span></footer>
   </main>
+  <script src="home.js?v=20261204-carousel1" defer></script>
 </body>
 </html>
