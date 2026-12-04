@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { parseScript, compileTimeline, timelineSegments } from '../src/core.js';
+const sources=[{id:'A',name:'Тестовый файл.mov',path:'D:\\Тестовый файл.mov',fps:25,startTc:'00:00:00:00'}];
+test('visual timeline fills its full width with script-ordered duration ratios and no audio lane',()=>{const blocks=parseScript('СИНХРОН A — первая длинная реплика\nДИКТОР: короткий текст\nЗАМЕТКА: не отображать\nГРАФИКА (2 сек): титр');const compiled=compileTimeline(blocks,sources,{fps:25,wordsPerMinute:150});const segments=timelineSegments(compiled);assert.equal(segments.length,3);assert.equal(segments[0].leftPercent,0);for(let i=1;i<segments.length;i++)assert.ok(Math.abs(segments[i].leftPercent-(segments[i-1].leftPercent+segments[i-1].widthPercent))<1e-9);assert.ok(Math.abs(segments.reduce((sum,x)=>sum+x.widthPercent,0)-100)<1e-9);assert.ok(Math.abs(segments.at(-1).leftPercent+segments.at(-1).widthPercent-100)<1e-9);assert.deepEqual(segments.map(x=>x.type),['sync','voice','graphic']);});
+test('preview timeline is visual only, with no clip labels or audio lane', async()=>{const source=await readFile(resolve(process.cwd(),'src/main.js'),'utf8');assert.doesNotMatch(source,/class="track audioTrack"|class="audioclip"/);assert.match(source,/function clipHtml\(x\)\{return/);const renderer=source.slice(source.indexOf('function clipHtml('),source.indexOf('function escapeHtml('));assert.doesNotMatch(renderer,/<strong>|<small>|title=/);});
