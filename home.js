@@ -15,7 +15,7 @@
     current=(i+slides.length)%slides.length;const s=slides[current];
     root.classList.add("is-changing");
     const next=new Image();next.onload=()=>{image.src=s.image;image.alt=s.alt;requestAnimationFrame(()=>root.classList.remove("is-changing"));};next.onerror=()=>root.classList.remove("is-changing");next.src=s.image;
-    root.classList.remove(...slides.map(x=>"theme-"+x.key));root.classList.add("theme-"+s.key);
+    root.classList.remove(...slides.map(x=>"theme-"+x.key));root.classList.add("theme-"+s.key);document.body.classList.remove(...slides.map(x=>"campaign-"+x.key));document.body.classList.add("campaign-"+s.key);
     brand.textContent=s.name;kicker.textContent=s.kicker;title.innerHTML=s.title;lead.textContent=s.lead;cta.href=s.href;cta.querySelector("span").textContent=s.cta;cap.textContent=s.caption;edge.textContent=s.edge;code.textContent="№ "+String(current+1).padStart(3,"0");indexLabel.textContent=String(current+1).padStart(2,"0")+" / "+String(slides.length).padStart(2,"0");
     dots.forEach((b,j)=>b.setAttribute("aria-current",String(j===current)));
   }
