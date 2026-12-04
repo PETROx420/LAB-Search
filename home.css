@@ -62,3 +62,14 @@ body.campaign-absearch .brand-mark{background:#a9c783}
 .hero-carousel.theme-gnomik .poster-code,.hero-carousel.theme-gnomik .poster-caption,.hero-carousel.theme-gnomik .edge-label{color:#32474d}
 .hero-carousel.theme-gnomik .poster-code b{border-color:#32474d99}
 .hero-carousel.theme-gnomik .carousel-arrow,.hero-carousel.theme-gnomik .carousel-pause{background:#fffaf0f2;color:#253b40;border-color:#344b4d99}
+
+/* One locally available type voice per product campaign. */
+.hero-carousel.theme-ryber .hero-title{font-family:Impact,"Arial Black",sans-serif;font-weight:900;letter-spacing:-.055em;font-stretch:condensed}
+.hero-carousel.theme-absearch .hero-title{font-family:Georgia,"Times New Roman",serif;font-weight:800;letter-spacing:-.045em;line-height:.9}
+.hero-carousel.theme-gnomik .hero-title{font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:900;letter-spacing:-.055em;line-height:.94}
+.hero-carousel.theme-aka .hero-title{font-family:Impact,"Arial Black",sans-serif;font-weight:900;letter-spacing:-.035em;line-height:.86}
+.hero-carousel.theme-aka .hero-title em{display:inline-block;color:#ff5a27;font-style:normal;text-shadow:0 2px 18px #ff5a2733}
+.hero-carousel.theme-absearch .hero-title{color:#e1e8d6}
+.hero-carousel.theme-gnomik .hero-title{color:#263d43}
+.hero-carousel.theme-aka .hero-copy .hero-title{font-size:clamp(44px,5vw,68px)}
+@media(max-width:560px){.hero-carousel.theme-aka .hero-copy .hero-title{font-size:clamp(38px,10vw,52px)}}
