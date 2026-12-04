@@ -7,9 +7,6 @@ body.campaign-gnomik{--bg:#edf3e6;--panel:#f8f6ec;--line:#d5d9c8;--muted:#68695d
 body.campaign-absearch{--bg:#101513;--panel:#171d19;--line:#303a33;--muted:#a9b0a8;--paper:#f0e2c9;--orange:#a9c783;--yellow:#d2cc8d;background:radial-gradient(ellipse at 50% -24%,#28372d 0,transparent 50%),var(--bg);color:#f3f0e9}
 body.campaign-gnomik .topbar,body.campaign-gnomik footer{border-color:#d0d5c9}
 body.campaign-gnomik .top-meta,body.campaign-gnomik .count,body.campaign-gnomik footer{color:#70786f}
-body.campaign-gnomik .app-card{background:linear-gradient(145deg,#fbf8ee,#e8eee4);border-color:#d4d8cb;color:#27312d}
-body.campaign-gnomik .app-card p{color:#65716a}
-body.campaign-gnomik .open{color:#37453c;border-color:#d4d8cb}
 body.campaign-gnomik .brand-mark{background:#ee7951}
 body.campaign-aka .app-card{background:linear-gradient(145deg,#201e1c,#171615);border-color:#39312d}
 body.campaign-aka .brand-mark{background:#ff5a27}
@@ -73,3 +70,50 @@ body.campaign-absearch .brand-mark{background:#a9c783}
 .hero-carousel.theme-gnomik .hero-title{color:#263d43}
 .hero-carousel.theme-aka .hero-copy .hero-title{font-size:clamp(44px,5vw,68px)}
 @media(max-width:560px){.hero-carousel.theme-aka .hero-copy .hero-title{font-size:clamp(38px,10vw,52px)}}
+
+/* Always visible HOME control and clean poster layout */
+.topbar{position:sticky;top:0;z-index:120;height:68px;background:rgba(13,17,14,.96);backdrop-filter:blur(16px);box-shadow:0 6px 24px #0004}
+.brand{min-width:118px;justify-content:center;padding:7px 12px 7px 8px;background:#f0e2c9;color:#111713;border:1px solid #fff4}
+.brand-mark{width:34px;height:34px}
+.brand-name{color:#111713;font-weight:950;letter-spacing:.18em}
+body.campaign-gnomik .brand{background:#fffaf0;color:#1c2829}
+body.campaign-gnomik .brand-name{color:#1c2829}
+.top-meta a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #aeb8a966;background:#101613;color:#f5f0e7;letter-spacing:.14em}
+.top-meta a:hover{background:#f0e2c9;color:#111713}
+body.campaign-gnomik .top-meta a{background:#fffaf0;color:#263d43;border-color:#263d4366}
+.hero-copy{z-index:2}
+.hero-brand{font-size:14px;letter-spacing:.28em;margin-bottom:12px}
+.hero-title{max-width:660px}
+body::after{content:"";position:fixed;inset:0;z-index:110;pointer-events:none;background:#050705;opacity:0;transition:opacity .34s ease}
+body.is-transitioning::after{opacity:.97}
+.carousel-controls{z-index:115}
+.carousel-pause{font-size:15px}
+.carousel-arrow,.carousel-pause{background:rgba(9,14,11,.82);border-color:#f3ecdc88;color:#f4efe5;box-shadow:0 2px 14px #0007}
+.hero-carousel.theme-gnomik .carousel-arrow,.hero-carousel.theme-gnomik .carousel-pause{background:#fffaf0;color:#253b40;border-color:#344b4d99}
+.app-card{position:relative;isolation:isolate;overflow:hidden;min-height:250px;padding:16px;background:#111713;border-color:#49544b;color:#f5f1e8}
+.card-art{position:absolute;z-index:0;inset:0;overflow:hidden}
+.card-art img{width:100%;height:100%;display:block;object-fit:cover;filter:saturate(.91);transform:scale(1.05);animation:mini-profile-drift 24s ease-in-out infinite alternate}
+.app-card::before{content:"";position:absolute;z-index:1;inset:0;background:linear-gradient(180deg,rgba(8,12,10,.08) 0%,rgba(8,12,10,.38) 42%,rgba(8,12,10,.94) 100%),linear-gradient(90deg,rgba(8,12,10,.28),transparent 90%)}
+.app-card.ryber::before{background:linear-gradient(180deg,rgba(89,31,9,.05),rgba(67,24,8,.35) 38%,rgba(25,13,9,.94)),linear-gradient(90deg,rgba(122,42,11,.26),transparent 92%)}
+.app-card.absearch::before{background:linear-gradient(180deg,rgba(4,17,11,.08),rgba(5,19,12,.3) 36%,rgba(7,15,12,.94)),linear-gradient(90deg,rgba(7,22,14,.35),transparent)}
+.app-card.gnomik::before{background:linear-gradient(180deg,rgba(248,252,239,.03),rgba(17,45,47,.2) 32%,rgba(12,28,30,.94)),linear-gradient(90deg,rgba(8,30,31,.18),transparent)}
+.app-card.aka::before{background:linear-gradient(180deg,rgba(0,0,0,.03),rgba(0,0,0,.35) 38%,rgba(0,0,0,.95)),linear-gradient(90deg,rgba(0,0,0,.28),transparent)}
+.card-top,.card-bottom{position:relative;z-index:2}
+.card-top{display:flex;justify-content:flex-end;min-height:46px}
+.card-top svg{width:36px;height:36px;stroke:#f6eee0cc;filter:drop-shadow(0 1px 5px #0008)}
+.app-card.ryber .card-top svg{stroke:#ffb258}
+.app-card.aka .card-top svg{stroke:#ff6036}
+.app-card.gnomik .card-top svg{stroke:#fff4d8}
+.card-bottom h3{font-size:22px;letter-spacing:.08em;text-shadow:0 2px 12px #0008}
+.app-card.gnomik .card-bottom h3{font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif}
+.app-card.absearch .card-bottom h3{font-family:Georgia,"Times New Roman",serif}
+.app-card.ryber .card-bottom h3,.app-card.aka .card-bottom h3{font-family:Impact,"Arial Black",sans-serif}
+.card-bottom p{min-height:0;margin:0;color:#eee9dd;font-size:13px;line-height:1.45;text-shadow:0 1px 8px #0009}
+.open{margin-top:15px;border-color:#f4ead866;color:#fff8e9}
+.open b{color:#ffd27b}
+.app-card:hover{transform:translateY(-4px);border-color:#f5c27b;background:#141a16}
+.app-card:hover .card-art img{animation-duration:8s;filter:saturate(1.08);transform:scale(1.12)}
+@keyframes mini-profile-drift{0%{transform:scale(1.04) translate3d(-1.3%,0,0)}100%{transform:scale(1.14) translate3d(1.3%,-1.2%,0)}}
+@media(max-width:900px){.app-card{min-height:230px}}
+@media(max-width:560px){.topbar{height:60px;padding:0 12px}.brand{min-width:96px}.hero-copy{z-index:2}.carousel-controls{bottom:15px;left:auto;right:13px}.app-card{min-height:218px}.card-bottom h3{font-size:18px}.card-bottom p{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.card-art img{animation:none!important}.hero-carousel::after{transition:none}}
