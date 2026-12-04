@@ -1,0 +1,52 @@
+.page-exit-overlay{position:fixed;inset:0;z-index:2147483647;background:#050705;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .42s ease,visibility 0s linear .42s}
+html.is-leaving-home .page-exit-overlay{opacity:1;visibility:visible;transition:opacity .42s ease}
+
+/* Рыбер: тёплая американская рекламная подача. */
+:root:has(body.theme-ryber){--green:#f07835;--orange:#f07835;--line:#4b3b2d;--panel:#1b201a}
+body.theme-ryber{background:radial-gradient(ellipse at 50% -18%,#462d1d 0,transparent 50%),#11140f;color:#f3eee4}
+body.theme-ryber .topbar{position:sticky;top:0;z-index:100;background:rgba(17,20,15,.94);border-bottom-color:#563b29}
+body.theme-ryber .brand{font-family:Impact,"Arial Black",sans-serif;letter-spacing:.08em}
+body.theme-ryber .brandmark{background:#f07835;color:#271209;border-radius:2px;transform:rotate(-4deg)}
+body.theme-ryber .panel{border-color:#493a2e;background:linear-gradient(145deg,#211f19,#171a15)}
+body.theme-ryber .build{background:#f07835!important;border-color:#f07835!important;color:#241109!important}
+body.theme-ryber .build:hover{background:#ff9150!important}
+body.theme-ryber .home-return{position:fixed;z-index:10001;top:16px;right:20px;height:40px;padding:0 16px;border:1px solid #ffc08e;border-radius:2px;background:#f07835;color:#241109;font:800 12px Impact,"Arial Black",sans-serif;letter-spacing:.12em;box-shadow:0 4px 18px #0008}
+body.theme-ryber .home-return:hover{background:#ff9657;color:#241109}
+
+/* АКА: чёрный металл и одна полоса жёсткой оранжевой ленты. */
+body.theme-aka{--muted:#aaa59e;--line:#39342f;--green:#ff5a27;--panel:#191817;color:#f1eee9;background:radial-gradient(ellipse at 50% 0,#28221f 0,transparent 55%),#101010}
+body.theme-aka header{position:relative;max-width:none;padding-left:max(calc((100vw - 1180px)/2),24px);padding-right:max(calc((100vw - 1180px)/2),24px);background:#121211;border-bottom:1px solid #36322d}
+body.theme-aka header::after{content:"";position:absolute;bottom:0;left:0;right:0;height:5px;background:repeating-linear-gradient(135deg,#ff5a27 0 12px,#111 12px 24px)}
+body.theme-aka .home-link,body.theme-gnomik .home-link{position:fixed;top:16px;right:20px;z-index:10001;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 15px;border:1px solid #ff8a61;border-radius:2px;background:#ff5a27;color:#160c09;font:800 12px Impact,"Arial Black",sans-serif;letter-spacing:.1em;box-shadow:0 4px 18px #0008}
+body.theme-aka .home-link:hover{background:#ff784d;color:#160c09}
+body.theme-aka main.app-main{max-width:1060px;margin:34px auto;padding:42px clamp(20px,5vw,58px);border:1px solid #443e38;border-top:5px solid #ff5a27;background:linear-gradient(145deg,#1d1b19,#131312);box-shadow:0 24px 80px #0005}
+body.theme-aka h1{font-family:Impact,"Arial Black",sans-serif;letter-spacing:.015em;text-transform:uppercase;color:#fff4ea}
+body.theme-aka .eyebrow{color:#ff774d}
+body.theme-aka .drop{border-color:#8b4b36;background:linear-gradient(160deg,#211c19,#151514);border-radius:3px}
+body.theme-aka .drop.active{border-color:#ff5a27;background:#2c1c16}
+body.theme-aka button,body.theme-aka .button{border-radius:3px;background:#24211f;border-color:#50443b}
+body.theme-aka button:hover,body.theme-aka .button:hover{background:#33251f;border-color:#ff7045}
+body.theme-aka .primary{background:#ff5a27;border-color:#ff5a27;color:#1b0c07;font-weight:850}
+body.theme-aka .primary:hover{background:#ff8054;border-color:#ff8054}
+body.theme-aka .tile,body.theme-aka .list{border-radius:3px;border-color:#403a35}
+
+/* ГНОМИК: светлая, мягкая японская рекламная палитра. */
+body.theme-gnomik{--muted:#607d83;--line:#c8e3df;--green:#e9694b;--panel:#fffdf6;color:#30464b;background:radial-gradient(ellipse at 18% 0,#fff 0,transparent 44%),linear-gradient(140deg,#dff7f4,#f6f7e9 72%,#fff0d9)}
+body.theme-gnomik header{max-width:none;padding-left:max(calc((100vw - 1180px)/2),24px);padding-right:max(calc((100vw - 1180px)/2),24px);background:#ffffffd9;border-bottom-color:#c5e1df;backdrop-filter:blur(12px)}
+body.theme-gnomik .home-link{border-color:#f2a58c;background:#f07859;color:#fffaf2;font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;letter-spacing:.05em}
+body.theme-gnomik .home-link:hover{background:#dc6047;color:#fff}
+body.theme-gnomik main.app-main{max-width:980px;margin:34px auto;padding:clamp(28px,5vw,58px);border:1px solid #c9e6df;border-radius:28px;background:#fffdf6eF;box-shadow:0 18px 60px #7bb4aa22}
+body.theme-gnomik h1{font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:900;letter-spacing:-.06em;color:#28454a}
+body.theme-gnomik .eyebrow{color:#438e91}
+body.theme-gnomik .lead{color:#57747a}
+body.theme-gnomik .gnomik-actions{gap:10px}
+body.theme-gnomik button,body.theme-gnomik .button{border-radius:999px;background:#f3fbf7;border-color:#b9dcd8;color:#34535a}
+body.theme-gnomik button:hover,body.theme-gnomik .button:hover{background:#e8f7f3;border-color:#91c9c4}
+body.theme-gnomik .primary{background:#f07859;border-color:#f07859;color:#fffaf2;font-weight:800}
+body.theme-gnomik .primary:hover{background:#dd6248;border-color:#dd6248}
+body.theme-gnomik .steps{padding:10px 24px 10px 44px;border-radius:18px;background:#e8f7f3}
+body.theme-gnomik .steps li{padding:5px 0;color:#42646a}
+body.theme-gnomik .subtle,body.theme-gnomik .privacy{color:#6b8589}
+
+@media(max-width:720px){body.theme-aka main.app-main,body.theme-gnomik main.app-main{margin:18px 12px;padding:26px 18px}body.theme-aka header,body.theme-gnomik header{padding-right:104px;padding-left:16px}body.theme-aka .home-link,body.theme-gnomik .home-link,body.theme-ryber .home-return{top:10px;right:10px;min-height:38px;padding:0 11px}}
+@media(prefers-reduced-motion:reduce){.page-exit-overlay{transition:none!important}}
