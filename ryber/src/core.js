@@ -27,11 +27,28 @@ function parseRange(text) {
   const m=String(text??'').match(/(?:in\s*[:=]?\s*)?(\d{1,2}:\d{2}:\d{2}[:;]\d{2})\s*(?:-|–|—|\.\.)\s*(?:out\s*[:=]?\s*)?(\d{1,2}:\d{2}:\d{2}[:;]\d{2})/i);
   return m ? {inTc:m[1],outTc:m[2]} : null;
 }
+function parseAbsearchRow(line, sourceLine) {
+  const m=String(line).match(/^\((\d+)\s*,\s*([^)]*)\)\s+(\d{1,2}:\d{2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(.*)$/);
+  if(!m)return null;
+  const [,id,sourceLabel,time,text]=m;
+  const tc=time.split(':').length===3?`${time}:00`:time;
+  const quote=text.replace(/^\s*[^:]{1,48}:\s*/,'').trim();
+  return {type:'sync',id:id.trim(),sourceLabel:sourceLabel.trim(),text:quote,sourceTimecode:tc,sourceLine};
+}
 export function parseScript(script) {
   const lines = String(script ?? '').split(/\r?\n/); const blocks = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim(); if (!line) continue;
     let m;
+    const absearch=parseAbsearchRow(line,i+1);
+    if(absearch){
+      while(i+1<lines.length){
+        const continuation=lines[i+1].trim();
+        if(!continuation||parseAbsearchRow(continuation,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)\b/i.test(continuation))break;
+        absearch.text+=(absearch.text?' ':'')+continuation;i++;
+      }
+      blocks.push(absearch);continue;
+    }
     if ((m = line.match(/^(?:СИНХРОН|СИНХ|SYNC)\s*\[?([^\]—:]+)\]?\s*(?:—|:)?\s*(.*)$/i))) {
       const id = m[1].trim(); const quote = m[2].trim() || (lines[++i] ?? '').trim();
       const range=parseRange(quote); const clean=quote.replace(/\s+(?:in\s*[:=]?\s*)?\d{1,2}:\d{2}:\d{2}[:;]\d{2}\s*(?:-|–|—|\.\.)\s*(?:out\s*[:=]?\s*)?\d{1,2}:\d{2}:\d{2}[:;]\d{2}\s*$/i,'').trim();
@@ -67,8 +84,10 @@ export function compileTimeline(blocks, mediaRows, options={}) {
       if(matches.length!==1){issues.push({index,severity:'error',message:matches.length?'ID «'+b.id+'» повторяется в справочнике':'Нет исходника с ID «'+(b.id||'не указан')+'»'});timeline.push({...b,index,startFrame:cursor,durationFrames:0,missing:true});continue;}
       const m=matches[0]; const missing=[]; if(!m.name)missing.push('имя файла');if(!m.path)missing.push('полный путь');if(!m.fps)missing.push('FPS');if(!m.startTc)missing.push('стартовый таймкод');
       if(missing.length)issues.push({index,severity:'error',message:`${m.id}: заполнить ${missing.join(', ')}`});
-      const inFrame=b.range?parseClock(b.range.inTc,m.fps):parseClock(m.startTc,m.fps);
+      const baseFrame=parseClock(m.startTc,m.fps);
+      const inFrame=b.sourceTimecode?baseFrame+parseClock(b.sourceTimecode,m.fps):b.range?parseClock(b.range.inTc,m.fps):baseFrame;
       let durationFrames=b.range?Math.round((parseClock(b.range.outTc,m.fps)-inFrame)*fps/m.fps):0;
+      if(durationFrames<=0&&b.sourceTimecode)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
       if(durationFrames<=0&&b.durationSeconds)durationFrames=Math.round(b.durationSeconds*fps);
       if(durationFrames<=0)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
       if(durationFrames<=0){issues.push({index,severity:'error',message:`${m.id}: укажи текст реплики или длительность/IN–OUT`});durationFrames=1;}
