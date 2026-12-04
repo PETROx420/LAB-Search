@@ -46,3 +46,14 @@ body.campaign-absearch .brand-mark{background:#a9c783}
 .hero-carousel.theme-gnomik .carousel-index{color:#fff}
 @media(max-width:560px){.carousel-controls{left:16px;right:16px;bottom:48px;justify-content:flex-end}.carousel-dots{margin-right:auto}.hero-carousel .poster-caption{bottom:13px}}
 @media(prefers-reduced-motion:reduce){.hero-carousel,.hero-carousel *{transition:none!important}}
+
+/* Gnomik's light campaign needs dark copy and a calmer headline scale. */
+.hero-carousel.theme-gnomik .hero-copy{color:#263d43}
+.hero-carousel.theme-gnomik .hero-copy .kicker{color:#334b51;text-shadow:none}
+.hero-carousel.theme-gnomik .hero-copy .hero-title{font-size:clamp(42px,4.7vw,64px);line-height:.9;text-shadow:0 2px 8px #f4fbf7aa}
+.hero-carousel.theme-gnomik .hero-lead{color:#263d43;text-shadow:0 1px 5px #effaf2cc}
+.hero-carousel.theme-gnomik .hero-shade{background:linear-gradient(90deg,rgba(233,247,241,.78) 0%,rgba(233,247,241,.58) 39%,rgba(233,247,241,.03) 75%),linear-gradient(0deg,rgba(220,242,231,.35),transparent 30%)}
+.hero-carousel.theme-gnomik .hero-cta{background:#f28552;color:#2d2521}
+.hero-carousel.theme-gnomik .carousel-arrow,.hero-carousel.theme-gnomik .carousel-pause{background:#fffaf0dd;color:#313a37;border-color:#47574c66}
+.hero-carousel.theme-gnomik .carousel-index{color:#263d43}
+@media(max-width:560px){.hero-carousel.theme-gnomik .hero-copy .hero-title{font-size:clamp(38px,10vw,54px)}}
