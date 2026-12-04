@@ -139,6 +139,15 @@ export function compileTimeline(blocks, mediaRows, options={}) {
   for(const m of media){if(m.id&&!blocks.some(b=>b.type==='sync'&&String(b.id).trim()===m.id))issues.push({index:-1,severity:'warning',message:`Исходник ${m.id} не используется в сценарии`});}
   return {fps,items:timeline,issues,totalFrames:cursor,durationSeconds:cursor/fps};
 }
+export function timelineSegments(compiled) {
+  const totalFrames=Math.max(0,Number(compiled?.totalFrames)||0);
+  if(!totalFrames)return [];
+  return compiled.items.filter(item=>item.type!=='note').map(item=>({
+    ...item,
+    leftPercent:item.startFrame/totalFrames*100,
+    widthPercent:item.durationFrames/totalFrames*100
+  }));
+}
 function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&apos;');}
 function rateXml(fps){const ntsc=[23.976,29.97,59.94].some(v=>Math.abs(v-fps)<.01);const tb=ntsc?Math.round(fps*1000/1001):Math.round(fps);return `<rate><timebase>${tb}</timebase><ntsc>${ntsc?'TRUE':'FALSE'}</ntsc></rate>`;}
 function pathToUrl(path){const raw=String(path);if(/^\\\\/.test(raw)){const parts=raw.slice(2).split('\\');const server=parts.shift();return 'file://'+server+'/'+parts.map(encodeURIComponent).join('/');}const p=raw.replaceAll('\\','/');if(/^\/\//.test(p)){const parts=p.slice(2).split('/');const server=parts.shift();return 'file://'+server+'/'+parts.map(encodeURIComponent).join('/');}const drive=p.match(/^([A-Za-z]:)\/(.*)$/);if(drive)return 'file://localhost/'+drive[1]+'/'+drive[2].split('/').map(encodeURIComponent).join('/');return p.startsWith('/')?'file://localhost'+p.split('/').map(encodeURIComponent).join('/'):p;}
