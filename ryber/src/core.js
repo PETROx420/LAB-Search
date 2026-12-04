@@ -71,6 +71,18 @@ export function parseScript(script) {
   }
   return blocks;
 }
+export function inferAbsearchSourceId(filename, blocks) {
+  const tokens=value=>String(value??'').toLocaleLowerCase('ru').match(/[\p{L}\p{N}]+/gu)||[];
+  const fileTokens=new Set(tokens(String(filename).replace(/\.[^.]+$/,'')));
+  const matches=new Set();
+  for(const block of blocks){
+    if(block.type!=='sync'||!block.sourceLabel)continue;
+    const labelTokens=tokens(block.sourceLabel);
+    if(!labelTokens.length||labelTokens.some(token=>token.length<4))continue;
+    if(labelTokens.every(token=>fileTokens.has(token)))matches.add(String(block.id));
+  }
+  return matches.size===1?[...matches][0]:'';
+}
 export function normalizeMedia(rows) {
   return rows.map((r,i)=>({id:String(r.id??'').trim(),name:String(r.name??'').trim(),path:String(r.path??'').trim(),fps:Number(r.fps)||0,startTc:String(r.startTc??'').trim(),_index:i}));
 }
