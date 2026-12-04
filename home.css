@@ -57,3 +57,8 @@ body.campaign-absearch .brand-mark{background:#a9c783}
 .hero-carousel.theme-gnomik .carousel-arrow,.hero-carousel.theme-gnomik .carousel-pause{background:#fffaf0dd;color:#313a37;border-color:#47574c66}
 .hero-carousel.theme-gnomik .carousel-index{color:#263d43}
 @media(max-width:560px){.hero-carousel.theme-gnomik .hero-copy .hero-title{font-size:clamp(36px,9vw,46px)}}
+
+.hero-carousel.theme-gnomik{--campaign:#d75b35}
+.hero-carousel.theme-gnomik .poster-code,.hero-carousel.theme-gnomik .poster-caption,.hero-carousel.theme-gnomik .edge-label{color:#32474d}
+.hero-carousel.theme-gnomik .poster-code b{border-color:#32474d99}
+.hero-carousel.theme-gnomik .carousel-arrow,.hero-carousel.theme-gnomik .carousel-pause{background:#fffaf0f2;color:#253b40;border-color:#344b4d99}
