@@ -90,8 +90,12 @@ export function parseScript(script) {
   return blocks;
 }
 export function inferAbsearchSourceId(filename, blocks) {
+  const stem=String(filename??'').trim().replace(/\.[^.]+$/,'');
+  const knownIds=new Set(blocks.filter(block=>block.type==='sync').map(block=>String(block.id??'').trim()).filter(Boolean));
+  const prefix=stem.match(/^(\d+)(?=$|[\s._-])/u)?.[1];
+  if(prefix&&knownIds.has(prefix))return prefix;
   const tokens=value=>String(value??'').toLocaleLowerCase('ru').match(/[\p{L}\p{N}]+/gu)||[];
-  const fileTokens=new Set(tokens(String(filename).replace(/\.[^.]+$/,'')));
+  const fileTokens=new Set(tokens(stem));
   const matches=new Set();
   for(const block of blocks){
     if(block.type!=='sync'||!block.sourceLabel)continue;
@@ -113,6 +117,23 @@ export function joinMediaPath(folderOrPath, filename) {
   const base=entered.replace(/[\\/]+$/,'');
   if(!base&&entered.startsWith('/'))return '/'+file.replace(/[\\/]+/g,separator);
   return base+separator+file.replace(/[\\/]+/g,separator);
+}
+function pathKey(path){return String(path??'').trim().replaceAll('/','\\').replace(/\\+/g,'\\').replace(/\\+$/,'').toLocaleLowerCase('ru');}
+export function importedFilePath(file){
+  const raw=String(file?.path??'').trim();
+  if(!/^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(raw))return '';
+  return joinMediaPath(raw,String(file?.name??'').trim());
+}
+export function filterAlreadyImportedFiles(files, mediaRows){
+  const knownPaths=new Set(mediaRows.filter(row=>row.path&&row.name).map(row=>pathKey(joinMediaPath(row.path,row.name))));
+  const pending=[];
+  for(const file of files){
+    const path=importedFilePath(file),key=path?pathKey(path):'';
+    if(key&&knownPaths.has(key))continue;
+    pending.push(file);
+    if(key)knownPaths.add(key);
+  }
+  return pending;
 }
 export function normalizeMedia(rows) {
   return rows.map((r,i)=>({id:String(r.id??'').trim(),name:String(r.name??'').trim(),path:String(r.path??'').trim(),fps:Number(r.fps)||0,startTc:String(r.startTc??'').trim(),_index:i}));
