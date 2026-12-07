@@ -35,17 +35,25 @@ function parseAbsearchRow(line, sourceLine) {
   const quote=text.replace(/^\s*[^:]{1,48}:\s*/,'').trim();
   return {type:'sync',id:id.trim(),sourceLabel:sourceLabel.trim(),text:quote,sourceTimecode:tc,sourceLine};
 }
+function parseTimedMediaRow(line, sourceLine) {
+  const m=String(line).match(/^(\d{4,})\s+(\d{1,2}:\d{2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(.*)$/);
+  if(!m)return null;
+  const [,id,time,text]=m;
+  const tc=time.split(':').length===3?`${time}:00`:time;
+  return {type:'sync',id:id.trim(),sourceLabel:'',text:text.trim(),sourceTimecode:tc,sourceLine};
+}
+function parseTranscriptRow(line, sourceLine) { return parseAbsearchRow(line,sourceLine)??parseTimedMediaRow(line,sourceLine); }
 function startsScriptBlock(line){return /^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)(?=\s|[:—-]|\(|$)/i.test(String(line??'').trim());}
 export function parseScript(script) {
   const lines = String(script ?? '').split(/\r?\n/); const blocks = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim(); if (!line) continue;
     let m;
-    const absearch=parseAbsearchRow(line,i+1);
+    const absearch=parseTranscriptRow(line,i+1);
     if(absearch){
       while(i+1<lines.length){
         const continuation=lines[i+1].trim();
-        if(!continuation||parseAbsearchRow(continuation,i+2)||startsScriptBlock(continuation))break;
+        if(!continuation||parseTranscriptRow(continuation,i+2)||startsScriptBlock(continuation))break;
         absearch.text+=(absearch.text?' ':'')+continuation;i++;
       }
       blocks.push(absearch);continue;
@@ -68,12 +76,13 @@ export function parseScript(script) {
       const typeMap={СИНХРОН:'sync',СИНХ:'sync',ДИКТОР:'voice',ЗК:'voice',ГРАФИКА:'graphic',ЗАМЕТКА:'note'};
       const type=typeMap[m[1].toUpperCase()]; if(type){blocks.push({type,id:type==='sync'?(m[2]??'').trim():undefined,text:m[3].trim(),durationSeconds:parseDuration(m[2]??'')??parseDuration(m[3]),sourceLine:i+1});continue;}
     }
+    if (/^\(.*\)$/.test(line)) { blocks.push({type:'note',text:line.slice(1,-1).trim(),sourceLine:i+1}); continue; }
     // Plain copy in an editing script is normally voiceover. Join consecutive
     // unlabelled lines in one paragraph; explicit blocks remain separate.
     let copy=line;
     while(i+1<lines.length){
       const next=lines[i+1].trim();
-      if(!next||parseAbsearchRow(next,i+2)||startsScriptBlock(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next))break;
+      if(!next||parseTranscriptRow(next,i+2)||startsScriptBlock(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next)||/^\(.*\)$/.test(next))break;
       copy+=' '+next;i++;
     }
     blocks.push({type:'voice',text:copy,durationSeconds:parseDuration(copy),sourceLine:i+1});

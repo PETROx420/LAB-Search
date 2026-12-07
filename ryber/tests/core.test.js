@@ -18,3 +18,18 @@ test('xmeml matches Premiere sequence layout, links source audio/video and uses 
 const range=compileTimeline(parseScript('СИНХРОН A — точно 01:00:10:00–01:00:12:00'),sources);assert.equal(range.items[0].sourceInFrame,250);assert.equal(range.items[0].durationFrames,50);const rangeXml=buildXmeml(range);assert.match(rangeXml,/<in>250<\/in><out>300<\/out>/);assert.match(rangeXml,/file:\/\/srv\/%D0%BC%D0%B5%D0%B4%D0%B8%D0%B0/);
 const drive=buildXmeml(compileTimeline(parseScript('СИНХРОН D — текст 00:00:00:00–00:00:03:00'),[{id:'D',name:'Клип.mp4',path:'D:\\Видео\\Клип.mp4',fps:24,startTc:'00:00:00:00'}]));assert.ok(drive.includes('<pathurl>file://localhost/D:/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE/%D0%9A%D0%BB%D0%B8%D0%BF.mp4</pathurl>'));assert.match(drive,/<out>72<\/out>/);assert.match(drive,/<duration>75<\/duration>/);});
 test('csv round trip keeps commas, quotes and cyrillic',()=>{const rows=[{id:'X',name:'файл, "раз".mov',path:'\\\\srv\\файл.mov',fps:25,startTc:'00:00:00:00'}];assert.deepEqual(parseCsv(rowsToCsv(rows)),rows);});
+test('bare media ID and source timecode rows become syncs; parenthesized directions become notes',()=>{
+ const blocks=parseScript(`(Короткая пауза. Удар или вспышка неудачного опыта. Начало музыки.)
+
+3482022 00:07:41 – Я больше не должен быть единственным, кому известен рецепт волшебного зелья.
+
+3482022 00:07:48 – Я отправлюсь на поиски юного преемника и передам ему секрет.`);
+ assert.deepEqual(blocks.map(x=>x.type),['note','sync','sync']);
+ assert.deepEqual(blocks.slice(1).map(x=>x.id),['3482022','3482022']);
+ assert.deepEqual(blocks.slice(1).map(x=>x.sourceTimecode),['00:07:41:00','00:07:48:00']);
+ assert.equal(blocks[0].text,'Короткая пауза. Удар или вспышка неудачного опыта. Начало музыки.');
+ const compiled=compileTimeline(blocks,[{id:'3482022',name:'source.mxf',path:'/source.mxf'}]);
+ assert.equal(compiled.items.filter(x=>x.type==='sync').length,2);
+ assert.equal(compiled.items.filter(x=>x.type==='voice').length,0);
+ assert.deepEqual(compiled.items.filter(x=>x.type==='sync').map(x=>x.sourceInFrame),[11525,11700]);
+});
