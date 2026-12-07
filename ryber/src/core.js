@@ -27,22 +27,45 @@ function parseRange(text) {
   const m=String(text??'').match(/(?:in\s*[:=]?\s*)?(\d{1,2}:\d{2}:\d{2}[:;]\d{2})\s*(?:-|–|—|\.\.)\s*(?:out\s*[:=]?\s*)?(\d{1,2}:\d{2}:\d{2}[:;]\d{2})/i);
   return m ? {inTc:m[1],outTc:m[2]} : null;
 }
-function parseAbsearchRow(line, sourceLine) {
-  const m=String(line).match(/^\((\d+)\s*,\s*([^)]*)\)\s+(\d{1,2}:\d{2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(.*)$/);
-  if(!m)return null;
-  const [,id,sourceLabel,time,text]=m;
-  const tc=time.split(':').length===3?`${time}:00`:time;
-  const quote=text.replace(/^\s*[^:]{1,48}:\s*/,'').trim();
-  return {type:'sync',id:id.trim(),sourceLabel:sourceLabel.trim(),text:quote,sourceTimecode:tc,sourceLine};
+const TC_TOKEN=String.raw`\d{1,2}:\d{2}:\d{2}(?:[:;]\d{2})?`;
+function normalizeSourceTc(time){return /^\d{1,2}:\d{2}:\d{2}$/u.test(time)?`${time}:00`:time.replace(';',':');}
+function normalizeScriptId(value){
+  const raw=String(value??'').trim();
+  if(/^\d+(?:[\s._-]+\d+)*$/u.test(raw))return raw.replace(/\D/gu,'');
+  return raw;
 }
-function parseTimedMediaRow(line, sourceLine) {
-  const m=String(line).match(/^(\d{4,})\s+(\d{1,2}:\d{2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(.*)$/);
-  if(!m)return null;
-  const [,id,time,text]=m;
-  const tc=time.split(':').length===3?`${time}:00`:time;
-  return {type:'sync',id:id.trim(),sourceLabel:'',text:text.trim(),sourceTimecode:tc,sourceLine};
+function splitTranscriptHeader(header){
+  const m=String(header??'').trim().match(/^([\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*(?:\s+\d+)*)(?:\s*[,;|]\s*|\s+)?([\s\S]*)$/u);
+  if(!m||!/[\d]/u.test(m[1]))return null;
+  return {id:normalizeScriptId(m[1]),label:m[2].trim()};
 }
-function parseTranscriptRow(line, sourceLine) { return parseAbsearchRow(line,sourceLine)??parseTimedMediaRow(line,sourceLine); }
+function transcriptPayload(value){
+  let text=String(value??'').trim();
+  // Transcript exporters vary speaker punctuation: "ГГ: реплика", "ГГ — реплика",
+  // or just the dialogue. Strip only a short label before a colon/dash.
+  text=text.replace(/^\s*[^:—–-]{1,48}\s*[:—–-]\s*/u,'').trim();
+  return text;
+}
+function makeTranscriptRow(id,label,time,text,sourceLine){
+  const cleanId=normalizeScriptId(id);
+  if(!cleanId)return null;
+  return {type:'sync',id:cleanId,sourceLabel:String(label??'').trim(),text:transcriptPayload(text),sourceTimecode:normalizeSourceTc(time),sourceLine};
+}
+function parseTranscriptRow(line, sourceLine) {
+  const value=String(line??'').trim();
+  if(!value)return null;
+  // ABSEARCH: (ID, label) TC — quote; also accepts the space-separated
+  // header used by transcript copies: (ID label part 1) TC — quote.
+  let m=value.match(new RegExp(`^(?:\\(|\\[)\\s*([^)\\]]*?)\\s*(?:\\)|\\])\\s*(${TC_TOKEN})\\s*[-–—:]\\s*(.*)$`,'u'));
+  if(m){const header=splitTranscriptHeader(m[1]);if(header)return makeTranscriptRow(header.id,header.label,m[2],m[3],sourceLine);}
+  // Bare ID with optional title/source label before the timecode.
+  m=value.match(new RegExp(`^([\\p{L}\\p{N}]+(?:[._-][\\p{L}\\p{N}]+)*(?:\\s+\\d+)*)\\s*[,;|]?\\s+(${TC_TOKEN})\\s*[-–—:]\\s*(.*)$`,'u'));
+  if(m){const header=splitTranscriptHeader(m[1]);if(header)return makeTranscriptRow(header.id,header.label,m[2],m[3],sourceLine);}
+  m=value.match(new RegExp(`^([\\p{L}\\p{N}]+(?:[._-][\\p{L}\\p{N}]+)*(?:\\s+\\d+)*)(?:\\s*[,;|]\\s*|\\s+)([\\s\\S]*?)\\s+(${TC_TOKEN})\\s*[-–—:]\\s*(.*)$`,'u'));
+  if(m){const header=splitTranscriptHeader(`${m[1]} ${m[2]}`);if(header)return makeTranscriptRow(header.id,header.label,m[3],m[4],sourceLine);}
+  // Minimal ID + TC form remains supported.
+  return null;
+}
 function startsScriptBlock(line){return /^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)(?=\s|[:—-]|\(|$)/i.test(String(line??'').trim());}
 export function parseScript(script) {
   const lines = String(script ?? '').split(/\r?\n/); const blocks = [];
@@ -91,9 +114,9 @@ export function parseScript(script) {
 }
 export function inferAbsearchSourceId(filename, blocks) {
   const stem=String(filename??'').trim().replace(/\.[^.]+$/,'');
-  const knownIds=new Set(blocks.filter(block=>block.type==='sync').map(block=>String(block.id??'').trim()).filter(Boolean));
+  const knownIds=new Set(blocks.filter(block=>block.type==='sync').map(block=>canonicalMediaId(block.id)).filter(Boolean));
   const prefix=stem.match(/^(\d+)(?=$|[\s._-])/u)?.[1];
-  if(prefix&&knownIds.has(prefix))return prefix;
+  if(prefix&&knownIds.has(canonicalMediaId(prefix)))return prefix;
   const tokens=value=>String(value??'').toLocaleLowerCase('ru').match(/[\p{L}\p{N}]+/gu)||[];
   const fileTokens=new Set(tokens(stem));
   const matches=new Set();
@@ -103,7 +126,11 @@ export function inferAbsearchSourceId(filename, blocks) {
     if(!labelTokens.length||labelTokens.some(token=>token.length<4))continue;
     if(labelTokens.every(token=>fileTokens.has(token)))matches.add(String(block.id));
   }
-  return matches.size===1?[...matches][0]:'';
+  // Keep the exact catalog ID from the filename even when that source is not
+  // referenced in this script. Only use title matching as a legacy bridge
+  // when it is unique; never copy one script ID onto every imported file.
+  if(matches.size===1)return [...matches][0];
+  return prefix||'';
 }
 export function joinMediaPath(folderOrPath, filename) {
   const entered=String(folderOrPath??'').trim();
@@ -138,13 +165,50 @@ export function filterAlreadyImportedFiles(files, mediaRows){
 export function normalizeMedia(rows) {
   return rows.map((r,i)=>({id:String(r.id??'').trim(),name:String(r.name??'').trim(),path:String(r.path??'').trim(),fps:Number(r.fps)||0,startTc:String(r.startTc??'').trim(),_index:i}));
 }
+function canonicalMediaId(value){
+  const raw=String(value??'').trim();
+  if(/^\d+(?:[\s._-]+\d+)*$/u.test(raw))return raw.replace(/\D/gu,'');
+  return raw.toLocaleUpperCase('ru').replace(/[\s._-]+/gu,'');
+}
+function ocrNumericId(value){
+  const raw=String(value??'').trim();
+  if(!/^[\d\s._-]*[\p{L}|][\d\s._-]*$/u.test(raw))return '';
+  return raw.replace(/[\s._-]+/gu,'').replace(/[OoОо]/gu,'0').replace(/[Il|Іі]/gu,'1');
+}
+function distanceOne(a,b){
+  if(a===b)return false;
+  if(Math.abs(a.length-b.length)>1)return false;
+  let i=0,j=0,diffs=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++diffs>1)return false;if(a.length>=b.length)i++;if(b.length>=a.length)j++;}
+  if(i<a.length||j<b.length)diffs++;
+  return diffs===1;
+}
+function sourceLabelMatchesMedia(label,mediaName){
+  const tokens=value=>String(value??'').toLocaleLowerCase('ru').match(/[\p{L}]{3,}/gu)||[];
+  const expected=[...new Set(tokens(label))],actual=new Set(tokens(mediaName));
+  return expected.length>0&&expected.filter(token=>actual.has(token)).length/expected.length>=0.7;
+}
+function resolveSourceId(requestedId,sourceLabel,media){
+  if(!String(requestedId??'').trim())return{matches:[],correction:''};
+  const exact=media.filter(row=>canonicalMediaId(row.id)===canonicalMediaId(requestedId));
+  if(exact.length)return{matches:exact,correction:''};
+  const ocr=ocrNumericId(requestedId);
+  if(ocr){const candidates=media.filter(row=>canonicalMediaId(row.id)===ocr);if(candidates.length===1)return{matches:candidates,correction:`${requestedId} → ${candidates[0].id} (OCR)`};}
+  const requested=canonicalMediaId(requestedId);
+  const fuzzy=media.filter(row=>{
+    const candidate=canonicalMediaId(row.id);
+    return /^\d+$/u.test(requested)&&/^\d+$/u.test(candidate)&&distanceOne(requested,candidate)&&sourceLabelMatchesMedia(sourceLabel,row.name);
+  });
+  if(fuzzy.length===1)return{matches:fuzzy,correction:`${requestedId} → ${fuzzy[0].id} (ID отличается на один знак; совпало название источника)`};
+  return{matches:[],correction:''};
+}
 export function compileTimeline(blocks, mediaRows, options={}) {
   const fps=Number(options.fps)||DEFAULT_FPS, wpm=Number(options.wordsPerMinute)||DEFAULT_WPM;
   const media=normalizeMedia(mediaRows), issues=[], timeline=[]; let cursor=0;
   for(const [index,b] of blocks.entries()) {
     if(b.type==='note') { timeline.push({...b,index,startFrame:null,durationFrames:0}); continue; }
     if(b.type==='sync') {
-      const matches=media.filter(m=>m.id===String(b.id??'').trim());
+      const resolution=resolveSourceId(b.id,b.sourceLabel,media),matches=resolution.matches;
       if(matches.length!==1){
         issues.push({index,severity:'error',message:matches.length?'ID «'+b.id+'» повторяется в справочнике':'Нет исходника с ID «'+(b.id||'не указан')+'»'});
         let durationFrames=estimateVoiceFrames(b.text,fps,wpm)||Math.round((b.durationSeconds||3)*fps);
@@ -152,6 +216,7 @@ export function compileTimeline(blocks, mediaRows, options={}) {
       }
       const source=matches[0],sourceFps=source.fps||fps,startTc=source.startTc||'00:00:00:00';
       const m={...source,fps:sourceFps,startTc};
+      if(resolution.correction)issues.push({index,severity:'warning',message:`ID сценария «${b.id}» сопоставлен с «${m.id}»: ${resolution.correction}`});
       const missing=[]; if(!m.name)missing.push('имя файла');if(!m.path)missing.push('полный путь');
       if(missing.length)issues.push({index,severity:'error',message:`${m.id}: заполнить ${missing.join(', ')}`});
       // Script TCs are source timecodes; clipitem IN/OUT are offsets from
@@ -166,13 +231,14 @@ export function compileTimeline(blocks, mediaRows, options={}) {
       if(durationFrames<=0&&b.durationSeconds)durationFrames=Math.round(b.durationSeconds*fps);
       if(durationFrames<=0)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
       if(durationFrames<=0){issues.push({index,severity:'error',message:`${m.id}: укажи текст реплики или длительность/IN–OUT`});durationFrames=1;}
-      timeline.push({...b,index,startFrame:cursor,durationFrames,media:m,sourceInFrame:inFrame});cursor+=durationFrames;continue;
+      timeline.push({...b,id:m.id,index,startFrame:cursor,durationFrames,media:m,sourceInFrame:inFrame,sourceIdCorrection:resolution.correction||undefined});cursor+=durationFrames;continue;
     }
     const durationFrames=b.type==='voice'?estimateVoiceFrames(b.text,fps,wpm):Math.ceil(((b.durationSeconds||Number(options.defaultGraphicSeconds)||3)*fps));
     timeline.push({...b,index,startFrame:cursor,durationFrames,media:null}); cursor+=durationFrames;
   }
-  const dupes=new Set(); for(const m of media){if(m.id&&dupes.has(m.id))issues.push({index:-1,severity:'error',message:`ID «${m.id}» дублируется`});dupes.add(m.id);}
-  for(const m of media){if(m.id&&!blocks.some(b=>b.type==='sync'&&String(b.id).trim()===m.id))issues.push({index:-1,severity:'warning',message:`Исходник ${m.id} не используется в сценарии`});}
+  const dupes=new Set(); for(const m of media){const id=canonicalMediaId(m.id);if(id&&dupes.has(id))issues.push({index:-1,severity:'error',message:`ID «${m.id}» дублируется`});dupes.add(id);}
+  const usedIds=new Set(timeline.filter(item=>item.type==='sync'&&item.media).map(item=>canonicalMediaId(item.media.id)));
+  for(const m of media){if(m.id&&!usedIds.has(canonicalMediaId(m.id)))issues.push({index:-1,severity:'warning',message:`Исходник ${m.id} не используется в сценарии`});}
   return {fps,items:timeline,issues,totalFrames:cursor,durationSeconds:cursor/fps};
 }
 export function timelineSegments(compiled) {
