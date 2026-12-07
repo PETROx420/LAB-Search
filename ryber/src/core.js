@@ -35,16 +35,24 @@ function parseAbsearchRow(line, sourceLine) {
   const quote=text.replace(/^\s*[^:]{1,48}:\s*/,'').trim();
   return {type:'sync',id:id.trim(),sourceLabel:sourceLabel.trim(),text:quote,sourceTimecode:tc,sourceLine};
 }
+function parseTimedMediaRow(line, sourceLine) {
+  const m=String(line).match(/^(\d{4,})\s+(\d{1,2}:\d{2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(.*)$/);
+  if(!m)return null;
+  const [,id,time,text]=m;
+  const tc=time.split(':').length===3?`${time}:00`:time;
+  return {type:'sync',id:id.trim(),sourceLabel:'',text:text.trim(),sourceTimecode:tc,sourceLine};
+}
+function parseTranscriptRow(line, sourceLine) { return parseAbsearchRow(line,sourceLine)??parseTimedMediaRow(line,sourceLine); }
 export function parseScript(script) {
   const lines = String(script ?? '').split(/\r?\n/); const blocks = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim(); if (!line) continue;
     let m;
-    const absearch=parseAbsearchRow(line,i+1);
+    const absearch=parseTranscriptRow(line,i+1);
     if(absearch){
       while(i+1<lines.length){
         const continuation=lines[i+1].trim();
-        if(!continuation||parseAbsearchRow(continuation,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)\b/i.test(continuation))break;
+        if(!continuation||parseTranscriptRow(continuation,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)(?=\s|[:—-]|\(|$)/i.test(continuation))break;
         absearch.text+=(absearch.text?' ':'')+continuation;i++;
       }
       blocks.push(absearch);continue;
@@ -67,12 +75,13 @@ export function parseScript(script) {
       const typeMap={СИНХРОН:'sync',СИНХ:'sync',ДИКТОР:'voice',ЗК:'voice',ГРАФИКА:'graphic',ЗАМЕТКА:'note'};
       const type=typeMap[m[1].toUpperCase()]; if(type){blocks.push({type,id:type==='sync'?(m[2]??'').trim():undefined,text:m[3].trim(),durationSeconds:parseDuration(m[2]??'')??parseDuration(m[3]),sourceLine:i+1});continue;}
     }
+    if (/^\(.*\)$/.test(line)) { blocks.push({type:'note',text:line.slice(1,-1).trim(),sourceLine:i+1}); continue; }
     // Plain copy in an editing script is normally voiceover. Join consecutive
     // unlabelled lines in one paragraph; explicit blocks remain separate.
     let copy=line;
     while(i+1<lines.length){
       const next=lines[i+1].trim();
-      if(!next||parseAbsearchRow(next,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)\b/i.test(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next))break;
+      if(!next||parseTranscriptRow(next,i+2)||/^(?:СИНХРОН|СИНХ|SYNC|ДИКТОР|ЗК|VO|ГРАФИКА|ГРАФ|GFX|ЗАМЕТКА|ПРИМЕЧАНИЕ|NOTE)(?=\s|[:—-]|\(|$)/i.test(next)||/^\[[A-ZА-ЯЁ]+(?::[^\]]+)?\]/i.test(next)||/^\(.*\)$/.test(next))break;
       copy+=' '+next;i++;
     }
     blocks.push({type:'voice',text:copy,durationSeconds:parseDuration(copy),sourceLine:i+1});
@@ -123,10 +132,8 @@ export function compileTimeline(blocks, mediaRows, options={}) {
       const m={...source,fps:sourceFps,startTc};
       const missing=[]; if(!m.name)missing.push('имя файла');if(!m.path)missing.push('полный путь');
       if(missing.length)issues.push({index,severity:'error',message:`${m.id}: заполнить ${missing.join(', ')}`});
-      // XMEML clipitem in/out are offsets from the first frame in the media.
-      // startTc is the media's displayed timecode origin, not a frame offset;
-      // embedding it into in/out pushes valid cuts past the end of the source.
-      const inFrame=b.sourceTimecode?parseClock(b.sourceTimecode,sourceFps):b.range?parseClock(b.range.inTc,sourceFps):0;
+      const baseFrame=parseClock(startTc,sourceFps);
+      const inFrame=b.sourceTimecode?baseFrame+parseClock(b.sourceTimecode,sourceFps):b.range?parseClock(b.range.inTc,sourceFps):baseFrame;
       let durationFrames=b.range?Math.round((parseClock(b.range.outTc,sourceFps)-inFrame)*fps/sourceFps):0;
       if(durationFrames<=0&&b.sourceTimecode)durationFrames=estimateVoiceFrames(b.text,fps,wpm);
       if(durationFrames<=0&&b.durationSeconds)durationFrames=Math.round(b.durationSeconds*fps);
@@ -141,15 +148,6 @@ export function compileTimeline(blocks, mediaRows, options={}) {
   for(const m of media){if(m.id&&!blocks.some(b=>b.type==='sync'&&String(b.id).trim()===m.id))issues.push({index:-1,severity:'warning',message:`Исходник ${m.id} не используется в сценарии`});}
   return {fps,items:timeline,issues,totalFrames:cursor,durationSeconds:cursor/fps};
 }
-export function timelineSegments(compiled) {
-  const totalFrames=Math.max(0,Number(compiled?.totalFrames)||0);
-  if(!totalFrames)return [];
-  return compiled.items.filter(item=>item.type!=='note').map(item=>({
-    ...item,
-    leftPercent:item.startFrame/totalFrames*100,
-    widthPercent:item.durationFrames/totalFrames*100
-  }));
-}
 function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&apos;');}
 function rateXml(fps){const ntsc=[23.976,29.97,59.94].some(v=>Math.abs(v-fps)<.01);const tb=ntsc?Math.round(fps*1000/1001):Math.round(fps);return `<rate><timebase>${tb}</timebase><ntsc>${ntsc?'TRUE':'FALSE'}</ntsc></rate>`;}
 function pathToUrl(path){const raw=String(path);if(/^\\\\/.test(raw)){const parts=raw.slice(2).split('\\');const server=parts.shift();return 'file://'+server+'/'+parts.map(encodeURIComponent).join('/');}const p=raw.replaceAll('\\','/');if(/^\/\//.test(p)){const parts=p.slice(2).split('/');const server=parts.shift();return 'file://'+server+'/'+parts.map(encodeURIComponent).join('/');}const drive=p.match(/^([A-Za-z]:)\/(.*)$/);if(drive)return 'file://localhost/'+drive[1]+'/'+drive[2].split('/').map(encodeURIComponent).join('/');return p.startsWith('/')?'file://localhost'+p.split('/').map(encodeURIComponent).join('/'):p;}
@@ -157,19 +155,17 @@ function tcString(frame,fps){const sec=Math.floor(frame/fps),f=frame%fps;return 
 export function buildXmeml(compiled,title='РЫБЕР — рыба') {
   if(compiled.issues.some(i=>i.severity==='error'))throw new Error('Нельзя собрать XML: исправьте ошибки в справочнике.');
   const fps=compiled.fps; let nextFile=1, nextClip=1; const files=new Map();
-  const fileFor=(m)=>{const key=m.path+'\n'+m.name;if(files.has(key))return {id:files.get(key),first:false};const id='file-'+nextFile++;files.set(key,id);return {id,first:true};};
-  const sourceEnds=new Map();
-  for(const item of compiled.items){if(item.type!=='sync')continue;const key=item.media.path+'\n'+item.media.name;const end=item.sourceInFrame+Math.round(item.durationFrames*item.media.fps/fps);sourceEnds.set(key,Math.max(sourceEnds.get(key)||0,end));}
-  const fullFile=(id,m,key)=>{const rate=rateXml(m.fps),startTc=m.startTc||'00:00:00:00';return `<file id="${id}"><name>${esc(m.name)}</name><pathurl>${esc(pathToUrl(m.path))}</pathurl>${rate}<duration>${sourceEnds.get(key)||1}</duration><timecode>${rate}<string>${esc(startTc)}</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><track><samplecharacteristics>${rate}<width>1920</width><height>1080</height></samplecharacteristics></track></video><audio><track><samplecharacteristics><depth>16</depth><samplerate>48000</samplerate></samplecharacteristics></track></audio></media></file>`;};
+  const fileFor=(m)=>{let key=m.path+'\n'+m.name;if(files.has(key))return files.get(key);const id='file-'+nextFile++;files.set(key,id);return id;};
   let video='',audio=''; let record=0;
   for(const item of compiled.items){if(item.type==='note')continue;const start=record, end=start+item.durationFrames; let v,a='';
     if(item.type==='sync'){
-      const file=fileFor(item.media),f=file.id,clip=nextClip++,audioClip=nextClip++,srcIn=item.sourceInFrame,srcDuration=Math.round(item.durationFrames*item.media.fps/fps),srcOut=srcIn+srcDuration,key=item.media.path+'\n'+item.media.name;
-      const fileRef=file.first?fullFile(f,item.media,key):`<file id="${f}"/>`;
-      v=`<clipitem id="clipitem-${clip}"><name>${esc(item.media.name)}</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out>${fileRef}<sourcetrack><mediatype>video</mediatype><trackindex>1</trackindex></sourcetrack><logginginfo><description>${esc(item.text)}</description></logginginfo></clipitem>`;
-      a=`<clipitem id="clipitem-${audioClip}"><name>${esc(item.media.name)} — звук</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out><file id="${f}"/><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>`;
-    } else if(item.type==='voice') {v=`<generatoritem id="generator-${nextClip++}"><name>ДИКТОР</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<in>0</in><out>${item.durationFrames}</out><start>${start}</start><end>${end}</end><enabled>TRUE</enabled><sourcetrack><mediatype>video</mediatype></sourcetrack></generatoritem>`;}
-    else {v=`<generatoritem id="generator-${nextClip++}"><name>ГРАФИКА</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<in>0</in><out>${item.durationFrames}</out><start>${start}</start><end>${end}</end><enabled>TRUE</enabled><sourcetrack><mediatype>video</mediatype></sourcetrack></generatoritem>`;}
+      const f=fileFor(item.media), clip=nextClip++, srcIn=item.sourceInFrame, srcDuration=Math.round(item.durationFrames*item.media.fps/fps), srcOut=srcIn+srcDuration;
+      const rate=rateXml(item.media.fps);
+      const file=`<file id="${f}"><name>${esc(item.media.name)}</name><pathurl>${esc(pathToUrl(item.media.path))}</pathurl>${rate}<duration>${srcOut}</duration><timecode>${rate}<string>${tcString(srcIn,item.media.fps)}</string><frame>${srcIn}</frame><displayformat>NDF</displayformat></timecode><media><video><track><samplecharacteristics>${rate}<width>1920</width><height>1080</height></samplecharacteristics></track></video><audio><track><samplecharacteristics><depth>16</depth><samplerate>48000</samplerate></samplecharacteristics></track></audio></media></file>`;
+      v=`<clipitem id="clipitem-${clip}"><name>${esc(item.media.name)}</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out><file id="${f}"><name>${esc(item.media.name)}</name><pathurl>${esc(pathToUrl(item.media.path))}</pathurl>${rate}<duration>${srcOut}</duration><timecode>${rate}<string>${tcString(srcIn,item.media.fps)}</string><frame>${srcIn}</frame><displayformat>NDF</displayformat></timecode><media><video><track><samplecharacteristics>${rate}<width>1920</width><height>1080</height></samplecharacteristics></track></video><audio><track><samplecharacteristics><depth>16</depth><samplerate>48000</samplerate></samplecharacteristics></track></audio></media></file><sourcetrack><mediatype>video</mediatype><trackindex>1</trackindex></sourcetrack><logginginfo><description>${esc(item.text)}</description></logginginfo></clipitem>`;
+      a=`<clipitem id="clipitem-${nextClip++}"><name>${esc(item.media.name)} — звук</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>${srcIn}</in><out>${srcOut}</out><file id="${f}"><name>${esc(item.media.name)}</name><pathurl>${esc(pathToUrl(item.media.path))}</pathurl>${rate}<duration>${srcOut}</duration><timecode>${rate}<string>${tcString(srcIn,item.media.fps)}</string><frame>${srcIn}</frame><displayformat>NDF</displayformat></timecode><media><video><track><samplecharacteristics>${rate}<width>1920</width><height>1080</height></samplecharacteristics></track></video><audio><track><samplecharacteristics><depth>16</depth><samplerate>48000</samplerate></samplecharacteristics></track></audio></media></file><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>`;
+    } else if(item.type==='voice') {v=`<clipitem id="clipitem-${nextClip++}"><name>ДИКТОР</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>0</in><out>${item.durationFrames}</out><enabled>TRUE</enabled></clipitem>`;}
+    else {v=`<clipitem id="clipitem-${nextClip++}"><name>ГРАФИКА</name><duration>${item.durationFrames}</duration>${rateXml(fps)}<start>${start}</start><end>${end}</end><in>0</in><out>${item.durationFrames}</out><enabled>TRUE</enabled></clipitem>`;}
     video+=v;audio+=a;record=end;
   }
   const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="sequence-1"><name>${esc(title)}</name><duration>${compiled.totalFrames}</duration>${rateXml(fps)}<timecode>${rateXml(fps)}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><track>${video}</track></video><audio><track>${audio}</track></audio></media></sequence></xmeml>`;
